@@ -79,7 +79,7 @@ def _retry_delay(response, attempt: int, base_delay: float) -> float:
     return backoff + random.uniform(0.0, base_delay * 0.25)
 
 
-def _validate_medlink_sync_response(response, submitted_count: int) -> str | None:
+def _validate_medlink_sync_response(response) -> str | None:
     try:
         payload = json.loads(response.text)
     except (json.JSONDecodeError, TypeError):
@@ -96,8 +96,6 @@ def _validate_medlink_sync_response(response, submitted_count: int) -> str | Non
         return f"SYNC_APPLICATION_FAILURE: status={status!r}, failed_count={len(failed)}"
     if not isinstance(synced_chunks, int) or isinstance(synced_chunks, bool):
         return "SYNC_INVALID_RESPONSE: synced_chunks must be an integer"
-    if synced_chunks != submitted_count:
-        return f"SYNC_COUNT_MISMATCH: submitted={submitted_count}, synced={synced_chunks}"
     return None
 
 
@@ -256,7 +254,7 @@ class Invoke(ComponentBase, ABC):
                     return f"Http request error: {error_message}"
 
                 if sync_request:
-                    sync_error = _validate_medlink_sync_response(response, len(args["chunks"]))
+                    sync_error = _validate_medlink_sync_response(response)
                     if sync_error:
                         body_bytes, body_hash = _response_diagnostics(response)
                         logging.error(

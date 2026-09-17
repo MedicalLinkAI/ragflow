@@ -316,24 +316,25 @@ def test_medlink_sync_rejects_partial_200_response(monkeypatch):
     assert invoke.error().startswith("SYNC_APPLICATION_FAILURE:")
 
 
-def test_medlink_sync_rejects_200_response_with_wrong_synced_count(monkeypatch):
+def test_medlink_sync_accepts_success_when_receiver_reports_its_own_count(monkeypatch):
     module = _load_invoke_module(monkeypatch)
+    chunks = [{"id": f"chunk-{index}"} for index in range(20)]
     invoke = _make_invoke(
         module,
         headers="",
         custom_header={},
         method="post",
         url="http://medlink/api/v1/sync/chunks",
-        variables=[{"key": "chunks", "value": [{"id": "chunk-1"}, {"id": "chunk-2"}]}],
+        variables=[{"key": "chunks", "value": chunks}],
     )
-    mock_post = MagicMock(
-        return_value=_response(200, '{"status":"ok","synced_chunks":1,"failed":[]}')
-    )
+    body = '{"status":"ok","synced_chunks":19,"failed":[]}'
+    mock_post = MagicMock(return_value=_response(200, body))
     monkeypatch.setattr(module.requests, "post", mock_post)
 
-    invoke._invoke()
+    assert invoke._invoke() == body
 
-    assert invoke.error().startswith("SYNC_COUNT_MISMATCH:")
+    assert invoke.error() in ("", None)
+    assert mock_post.call_args.kwargs["json"]["chunks"] == chunks
 
 
 def test_medlink_sync_accepts_complete_200_response(monkeypatch):

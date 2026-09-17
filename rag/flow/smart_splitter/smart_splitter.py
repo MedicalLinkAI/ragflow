@@ -8,22 +8,24 @@
 #  Auto-discovered by rag/flow/__init__.py via pkgutil.walk_packages
 #
 import asyncio
+import hashlib
 import json
 import logging
+import math
 import random
 import re
 from copy import deepcopy
 from functools import partial
 from typing import Any
 
+from agent.component.llm import LLM, LLMParam
+from common import settings
 from common.misc_utils import get_uuid
-from rag.utils.base64_image import id2image, image2id
-from rag.nlp import concat_img
 from deepdoc.parser.pdf_parser import RAGFlowPdfParser
 from rag.flow.base import ProcessBase, ProcessParamBase
 from rag.flow.splitter.schema import SplitterFromUpstream
-from agent.component.llm import LLMParam, LLM
-from common import settings
+from rag.nlp import concat_img
+from rag.utils.base64_image import id2image, image2id
 
 
 def strip_markdown_json_fence(text: str) -> str:
@@ -79,6 +81,127 @@ def _trim_table_rows(html_text: str, row_start: int, row_end: int) -> str:
 
 # ─── Default prompt ──────────────────────────────────────────────
 DEFAULT_SMART_SPLIT_PROMPT = ""  # Will be set via DSL sys_prompt
+
+SMART_SPLITTER_EMPTY_SEGMENTS = "SMART_SPLITTER_EMPTY_SEGMENTS"
+SMART_SPLITTER_INVALID_JSON = "SMART_SPLITTER_INVALID_JSON"
+SMART_SPLITTER_INVALID_TOP_LEVEL = "SMART_SPLITTER_INVALID_TOP_LEVEL"
+SMART_SPLITTER_INVALID_SEGMENT_SCHEMA = "SMART_SPLITTER_INVALID_SEGMENT_SCHEMA"
+SMART_SPLITTER_ZERO_CHUNKS_AFTER_VALIDATION = "SMART_SPLITTER_ZERO_CHUNKS_AFTER_VALIDATION"
+# Compatibility alias for code that imported the first hotfix draft constant.
+SMART_SPLITTER_INVALID_SEGMENTS = SMART_SPLITTER_INVALID_SEGMENT_SCHEMA
+_RECOVERY_INSTRUCTION = """
+
+Your previous response was unusable. Return only a non-empty JSON array. Every
+array item must be an object with a non-empty `type` and either integer
+`bbox_start`/`bbox_end` fields or a non-empty `first_line`. Do not return an
+empty array, prose, markdown, or an object wrapper.
+""".strip()
+
+
+class _SegmentResponseError(ValueError):
+    def __init__(self, code: str, detail: str):
+        super().__init__(detail)
+        self.code = code
+        self.detail = detail
+
+
+def _coerce_bbox_index(value: Any) -> int | str | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if math.isfinite(value) and value.is_integer():
+            return int(value)
+        return None
+    if isinstance(value, str):
+        stripped = value.strip()
+        if re.fullmatch(r"-?\d+", stripped):
+            return stripped
+    return None
+
+
+def _bbox_index_as_int(value: int | str) -> int:
+    return int(value)
+
+
+def _response_fingerprint(response: Any) -> tuple[str, int, str]:
+    if isinstance(response, str):
+        payload = response.encode("utf-8", "replace")
+        response_type = "str"
+    else:
+        payload = repr(response).encode("utf-8", "replace")
+        response_type = type(response).__name__
+    return response_type, len(payload), hashlib.sha256(payload).hexdigest()[:16]
+
+
+def _parse_and_validate_segments(llm_response: str, *, section_count: int | None = None) -> list[dict[str, Any]]:
+    try:
+        segments = json.loads(llm_response)
+    except (json.JSONDecodeError, TypeError) as e:
+        raise _SegmentResponseError(
+            SMART_SPLITTER_INVALID_JSON,
+            f"invalid JSON: {e}",
+        ) from e
+
+    if not isinstance(segments, list):
+        raise _SegmentResponseError(
+            SMART_SPLITTER_INVALID_TOP_LEVEL,
+            f"expected JSON array, got {type(segments).__name__}",
+        )
+    if not segments:
+        raise _SegmentResponseError(
+            SMART_SPLITTER_EMPTY_SEGMENTS,
+            "non-empty OCR input produced zero segments",
+        )
+
+    normalized_segments = []
+    for idx, segment in enumerate(segments):
+        if not isinstance(segment, dict):
+            raise _SegmentResponseError(
+                SMART_SPLITTER_INVALID_SEGMENT_SCHEMA,
+                f"segment[{idx}] must be an object, got {type(segment).__name__}",
+            )
+        if not isinstance(segment.get("type"), str) or not segment["type"].strip():
+            raise _SegmentResponseError(
+                SMART_SPLITTER_INVALID_SEGMENT_SCHEMA,
+                f"segment[{idx}].type must be a non-empty string",
+            )
+        normalized_segment = dict(segment)
+        bbox_start = _coerce_bbox_index(segment.get("bbox_start"))
+        bbox_end = _coerce_bbox_index(segment.get("bbox_end"))
+        has_bbox_fields = "bbox_start" in segment and "bbox_end" in segment
+        has_first_line = isinstance(segment.get("first_line"), str) and bool(segment["first_line"].strip())
+
+        has_bbox_range = has_bbox_fields and bbox_start is not None and bbox_end is not None
+        if has_bbox_range:
+            start_index = _bbox_index_as_int(bbox_start)
+            end_index = _bbox_index_as_int(bbox_end)
+            valid_range = 0 <= start_index <= end_index
+            if section_count is not None:
+                valid_range = valid_range and end_index < section_count
+            if valid_range:
+                normalized_segment["bbox_start"] = bbox_start
+                normalized_segment["bbox_end"] = bbox_end
+            elif has_first_line:
+                normalized_segment.pop("bbox_start", None)
+                normalized_segment.pop("bbox_end", None)
+            else:
+                raise _SegmentResponseError(
+                    SMART_SPLITTER_INVALID_SEGMENT_SCHEMA,
+                    f"segment[{idx}] has invalid bbox range [{start_index}, {end_index}] for {section_count or 'unknown'} sections",
+                )
+        elif has_first_line:
+            normalized_segment.pop("bbox_start", None)
+            normalized_segment.pop("bbox_end", None)
+        else:
+            raise _SegmentResponseError(
+                SMART_SPLITTER_INVALID_SEGMENT_SCHEMA,
+                f"segment[{idx}] must contain integer bbox_start/bbox_end or a non-empty first_line",
+            )
+        normalized_segments.append(normalized_segment)
+
+    return normalized_segments
 
 # ─── bbox inference helpers ──────────────────────────────────────
 def _infer_bbox_end(b_start: int, seg_idx: int, segments: list, total: int) -> int:
@@ -234,30 +357,47 @@ class SmartSplitter(ProcessBase, LLM):
         # NOTE: Do NOT use response_format={"type": "json_object"} here.
         # vLLM's json_object mode forces output as a single dict, not an array.
         # The prompt already instructs the model to return a JSON array.
-        llm_response = await self._generate_async(msg)
-        llm_response = strip_markdown_json_fence(llm_response)
+        segments = None
+        last_segment_error = None
+        current_msg = msg
+        for attempt in range(2):
+            llm_response = await self._generate_async(current_msg)
+            llm_response = strip_markdown_json_fence(llm_response)
 
-        self.callback(0.5, "LLM responded. Parsing segments...")
+            self.callback(0.45 + attempt * 0.05, "LLM responded. Parsing segments...")
 
-        # ── Guard: if LLM backend returned an error string (e.g. connection failure, retries exhausted),
-        #    propagate it directly instead of attempting JSON parse.
-        if isinstance(llm_response, str) and llm_response.startswith("**ERROR**"):
-            logging.error(f"[SmartSplitter] LLM backend error: {llm_response[:500]}")
-            self.set_output("_ERROR", llm_response)
-            return
+            # Backend failures already exhausted the LLM client's transport retries.
+            # Retrying the same request here would only duplicate that retry policy.
+            if isinstance(llm_response, str) and llm_response.startswith("**ERROR**"):
+                logging.error(f"[SmartSplitter] LLM backend error: {llm_response[:500]}")
+                self.set_output("_ERROR", llm_response)
+                return
 
-        try:
-            segments = json.loads(llm_response)
-            if not isinstance(segments, list):
-                raise ValueError(f"Expected JSON array, got {type(segments).__name__}")
-        except (json.JSONDecodeError, ValueError) as e:
-            logging.error(f"[SmartSplitter] LLM JSON parse failed: {e}\nRaw: {llm_response[:500]}")
-            self.set_output("_ERROR", f"LLM returned invalid JSON: {e}")
-            return
+            try:
+                segments = _parse_and_validate_segments(llm_response, section_count=len(sections))
+                break
+            except _SegmentResponseError as e:
+                last_segment_error = e
+                response_type, response_size, response_hash = _response_fingerprint(llm_response)
+                logging.warning(
+                    "[SmartSplitter] unusable LLM response attempt=%s code=%s detail=%s response_type=%s response_bytes=%s response_sha256=%s",
+                    attempt + 1,
+                    e.code,
+                    e.detail,
+                    response_type,
+                    response_size,
+                    response_hash,
+                )
+                if attempt == 0:
+                    self.callback(0.48, f"{e.code}; retrying once with a stricter output instruction.")
+                    current_msg = deepcopy(msg)
+                    current_msg[0]["content"] = f"{current_msg[0]['content']}\n\n{_RECOVERY_INSTRUCTION}"
 
-        if not segments:
-            self.set_output("chunks", [])
-            self.callback(1, "LLM returned 0 segments.")
+        if segments is None:
+            self.set_output(
+                "_ERROR",
+                f"{last_segment_error.code}: {last_segment_error.detail} after 1 recovery attempt",
+            )
             return
 
         self.callback(0.55, f"LLM returned {len(segments)} segments. Cutting text...")
@@ -282,11 +422,15 @@ class SmartSplitter(ProcessBase, LLM):
                         b_start = int(b_start)
                     except (ValueError, TypeError):
                         b_start = -1
+                elif not isinstance(b_start, int) or isinstance(b_start, bool):
+                    b_start = -1
                 if isinstance(b_end, str):
                     try:
                         b_end = int(b_end)
                     except (ValueError, TypeError):
                         b_end = -1
+                elif not isinstance(b_end, int) or isinstance(b_end, bool):
+                    b_end = -1
 
                 # Validate bbox_id range
                 if not isinstance(b_start, int) or not isinstance(b_end, int):
@@ -381,6 +525,14 @@ class SmartSplitter(ProcessBase, LLM):
                         chunk_images.append(section_images[i].copy())
 
                 chunk_text = "\n".join(chunk_text_parts)
+                if not chunk_text.strip():
+                    logging.warning(
+                        "[SmartSplitter] Segment %s resolved to an empty bbox slice [%s, %s]; skipped",
+                        seg_idx,
+                        b_start,
+                        b_end,
+                    )
+                    continue
 
                 # Build position-tagged text
                 tagged_parts = []
@@ -639,7 +791,10 @@ class SmartSplitter(ProcessBase, LLM):
                 logging.info(f"[SmartSplitter] No first_line segments located, but {len(chunks)} chunks already created via bbox_id.")
             else:
                 logging.error("[SmartSplitter] No segments could be located in text!")
-                self.set_output("_ERROR", "Failed to locate any LLM segments in document text.")
+                self.set_output(
+                    "_ERROR",
+                    f"{SMART_SPLITTER_ZERO_CHUNKS_AFTER_VALIDATION}: no validated segment could be located in document text",
+                )
                 return
 
         # Debug: log final cut_points for diagnostics
@@ -749,7 +904,14 @@ class SmartSplitter(ProcessBase, LLM):
 
         # ✨ Merge chunks from bbox_id path and first_line path
         all_chunks = chunks + cks  # bbox_id chunks first, then first_line chunks
-        
+
+        if not all_chunks:
+            self.set_output(
+                "_ERROR",
+                f"{SMART_SPLITTER_ZERO_CHUNKS_AFTER_VALIDATION}: valid segment metadata produced zero chunks",
+            )
+            return
+
         self.callback(0.8, f"Built {len(all_chunks)} chunks ({len(chunks)} from bbox_id, {len(cks)} from first_line). Saving images...")
 
         # ── Step 6: Save images to storage (same as Splitter) ──
@@ -781,5 +943,3 @@ class SmartSplitter(ProcessBase, LLM):
         summary = f"SmartSplitter done: {len(all_chunks)} chunks from {len(segments)} LLM segments ({len(chunks)} bbox_id, {len(cks)} first_line). Types: {type_counts}"
         logging.info(f"[SmartSplitter] {summary}")
         self.callback(1, summary)
-
-    

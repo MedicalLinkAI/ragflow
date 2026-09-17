@@ -70,22 +70,34 @@ def _load_invoke_module(monkeypatch):
     return invoke_mod
 
 
-def _make_invoke(module, *, headers, custom_header):
+def _make_invoke(
+    module,
+    *,
+    headers,
+    custom_header,
+    max_retries=0,
+    method="get",
+    url="http://example.com",
+    variables=None,
+    delay_after_error=0,
+    fail_on_http_error=None,
+):
     canvas = MagicMock()
     canvas.get_variable_value = MagicMock(return_value="")
     canvas.is_canceled = MagicMock(return_value=False)
 
     param = module.InvokeParam.__new__(module.InvokeParam)
-    param.url = "http://example.com"
-    param.method = "get"
+    param.url = url
+    param.method = method
     param.headers = headers
-    param.variables = []
+    param.variables = variables or []
     param.proxy = ""
     param.timeout = 60
     param.clean_html = False
     param.datatype = "json"
-    param.max_retries = 0
-    param.delay_after_error = 0
+    param.max_retries = max_retries
+    param.delay_after_error = delay_after_error
+    param.fail_on_http_error = fail_on_http_error
     param.outputs = {}
     param.inputs = {}
     param.custom_header = custom_header
@@ -113,7 +125,7 @@ def test_custom_headers_override_static_trace_headers(monkeypatch):
             "X-Trace-Id": "a" * 32,
         },
     )
-    mock_get = MagicMock()
+    mock_get = MagicMock(return_value=_response(200, "ok"))
     monkeypatch.setattr(module.requests, "get", mock_get)
 
     invoke._invoke()
@@ -122,3 +134,221 @@ def test_custom_headers_override_static_trace_headers(monkeypatch):
     assert headers["traceparent"] == "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01"
     assert headers["X-Trace-Id"] == "a" * 32
     assert headers["X-Static"] == "static"
+
+
+def _response(status_code, text, *, headers=None):
+    response = MagicMock()
+    response.status_code = status_code
+    response.reason = "test reason"
+    response.text = text
+    response.content = text.encode()
+    response.headers = headers or {}
+    return response
+
+
+def test_generic_http_422_preserves_legacy_body_passthrough_by_default(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(module, headers="", custom_header={}, max_retries=2)
+    mock_get = MagicMock(return_value=_response(422, '{"detail":"legacy branch data"}'))
+    monkeypatch.setattr(module.requests, "get", mock_get)
+
+    result = invoke._invoke()
+
+    assert result == '{"detail":"legacy branch data"}'
+    assert mock_get.call_count == 1
+    assert invoke.error() in ("", None)
+
+
+def test_medlink_sync_http_422_is_failure_without_retry_or_body_leak(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers="",
+        custom_header={},
+        max_retries=2,
+        method="post",
+        url="http://medlink/api/v1/sync/chunks",
+        variables=[{"key": "chunks", "value": [{"id": "chunk-1"}]}],
+    )
+    mock_post = MagicMock(return_value=_response(422, '{"detail":"patient-sensitive-body"}'))
+    monkeypatch.setattr(module.requests, "post", mock_post)
+
+    invoke._invoke()
+
+    assert mock_post.call_count == 1
+    assert invoke.error().startswith("SYNC_HTTP_422:")
+    assert "patient-sensitive-body" not in invoke.error()
+    assert invoke.output("result") in ("", None)
+
+
+def test_http_5xx_retries_and_can_recover(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers="",
+        custom_header={},
+        max_retries=1,
+        fail_on_http_error=True,
+    )
+    mock_get = MagicMock(
+        side_effect=[
+            _response(503, "temporarily unavailable"),
+            _response(200, '{"success":true}'),
+        ]
+    )
+    monkeypatch.setattr(module.requests, "get", mock_get)
+
+    result = invoke._invoke()
+
+    assert mock_get.call_count == 2
+    assert result == '{"success":true}'
+    assert invoke.error() in ("", None)
+
+
+def test_http_5xx_sets_error_after_retries_are_exhausted(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers="",
+        custom_header={},
+        max_retries=1,
+        fail_on_http_error=True,
+    )
+    mock_get = MagicMock(return_value=_response(503, "temporarily unavailable"))
+    monkeypatch.setattr(module.requests, "get", mock_get)
+
+    invoke._invoke()
+
+    assert mock_get.call_count == 2
+    assert invoke.error().startswith("HTTP 503:")
+    assert invoke.output("result") in ("", None)
+
+
+def test_generic_post_without_idempotency_key_does_not_retry_5xx(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers="",
+        custom_header={},
+        max_retries=2,
+        method="post",
+        fail_on_http_error=True,
+    )
+    mock_post = MagicMock(return_value=_response(503, "write may already have committed"))
+    monkeypatch.setattr(module.requests, "post", mock_post)
+
+    invoke._invoke()
+
+    assert mock_post.call_count == 1
+    assert invoke.error().startswith("HTTP 503:")
+
+
+def test_idempotent_post_can_retry_5xx_and_recover(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers=json.dumps({"Idempotency-Key": "request-1"}),
+        custom_header={},
+        max_retries=1,
+        method="post",
+        fail_on_http_error=True,
+    )
+    mock_post = MagicMock(
+        side_effect=[
+            _response(503, "temporarily unavailable"),
+            _response(200, '{"success":true}'),
+        ]
+    )
+    monkeypatch.setattr(module.requests, "post", mock_post)
+
+    result = invoke._invoke()
+
+    assert mock_post.call_count == 2
+    assert result == '{"success":true}'
+    assert invoke.error() in ("", None)
+
+
+def test_retryable_get_honors_retry_after(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers="",
+        custom_header={},
+        max_retries=1,
+        delay_after_error=1,
+        fail_on_http_error=True,
+    )
+    mock_get = MagicMock(
+        side_effect=[
+            _response(429, "rate limited", headers={"Retry-After": "3"}),
+            _response(200, "ok"),
+        ]
+    )
+    sleep = MagicMock()
+    monkeypatch.setattr(module.requests, "get", mock_get)
+    monkeypatch.setattr(module.time, "sleep", sleep)
+
+    assert invoke._invoke() == "ok"
+
+    sleep.assert_called_once_with(3.0)
+
+
+def test_medlink_sync_rejects_partial_200_response(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers="",
+        custom_header={},
+        method="post",
+        url="http://medlink/api/v1/sync/chunks",
+        variables=[{"key": "chunks", "value": [{"id": "chunk-1"}]}],
+    )
+    mock_post = MagicMock(
+        return_value=_response(
+            200,
+            '{"status":"partial","synced_chunks":0,"failed":[{"chunk_id":"chunk-1"}]}',
+        )
+    )
+    monkeypatch.setattr(module.requests, "post", mock_post)
+
+    invoke._invoke()
+
+    assert invoke.error().startswith("SYNC_APPLICATION_FAILURE:")
+
+
+def test_medlink_sync_rejects_200_response_with_wrong_synced_count(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers="",
+        custom_header={},
+        method="post",
+        url="http://medlink/api/v1/sync/chunks",
+        variables=[{"key": "chunks", "value": [{"id": "chunk-1"}, {"id": "chunk-2"}]}],
+    )
+    mock_post = MagicMock(
+        return_value=_response(200, '{"status":"ok","synced_chunks":1,"failed":[]}')
+    )
+    monkeypatch.setattr(module.requests, "post", mock_post)
+
+    invoke._invoke()
+
+    assert invoke.error().startswith("SYNC_COUNT_MISMATCH:")
+
+
+def test_medlink_sync_accepts_complete_200_response(monkeypatch):
+    module = _load_invoke_module(monkeypatch)
+    invoke = _make_invoke(
+        module,
+        headers="",
+        custom_header={},
+        method="post",
+        url="http://medlink/api/v1/sync/chunks",
+        variables=[{"key": "chunks", "value": [{"id": "chunk-1"}]}],
+    )
+    body = '{"status":"ok","synced_chunks":1,"failed":[]}'
+    mock_post = MagicMock(return_value=_response(200, body))
+    monkeypatch.setattr(module.requests, "post", mock_post)
+
+    assert invoke._invoke() == body
+    assert invoke.error() in ("", None)

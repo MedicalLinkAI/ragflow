@@ -13,12 +13,15 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 #
+import hashlib
 import json
 import logging
 import os
+import random
 import re
 import time
 from abc import ABC
+from urllib.parse import urlparse
 
 import requests
 
@@ -36,6 +39,68 @@ def _merge_headers(custom_headers, static_headers):
     return merged
 
 
+def _http_error_message(response, *, sync_request: bool = False) -> str:
+    code = f"SYNC_HTTP_{response.status_code}" if sync_request else f"HTTP {response.status_code}"
+    return f"{code}: {response.reason or 'request failed'}"
+
+
+def _response_diagnostics(response) -> tuple[int, str]:
+    body = (response.text or "").encode("utf-8", "replace")
+    return len(body), hashlib.sha256(body).hexdigest()[:16]
+
+
+def _is_retryable_http_status(status_code: int) -> bool:
+    return status_code in {408, 425, 429} or 500 <= status_code <= 599
+
+
+def _is_medlink_sync_request(url: str, args: dict) -> bool:
+    path = urlparse(url).path.rstrip("/")
+    return path.endswith("/api/v1/sync/chunks") and isinstance(args.get("chunks"), list)
+
+
+def _request_is_retry_safe(method: str, headers: dict) -> bool:
+    if method in {"get", "put"}:
+        return True
+    if method != "post":
+        return False
+    return any(str(key).lower() == "idempotency-key" and bool(value) for key, value in headers.items())
+
+
+def _retry_delay(response, attempt: int, base_delay: float) -> float:
+    if response is not None:
+        retry_after = response.headers.get("Retry-After") if response.headers else None
+        if retry_after is not None:
+            try:
+                return max(float(retry_after), 0.0)
+            except (TypeError, ValueError):
+                pass
+    base_delay = max(float(base_delay), 0.0)
+    backoff = base_delay * (2 ** attempt)
+    return backoff + random.uniform(0.0, base_delay * 0.25)
+
+
+def _validate_medlink_sync_response(response, submitted_count: int) -> str | None:
+    try:
+        payload = json.loads(response.text)
+    except (json.JSONDecodeError, TypeError):
+        return "SYNC_INVALID_RESPONSE: response body is not valid JSON"
+    if not isinstance(payload, dict):
+        return "SYNC_INVALID_RESPONSE: response body must be a JSON object"
+
+    status = payload.get("status")
+    failed = payload.get("failed")
+    synced_chunks = payload.get("synced_chunks")
+    if not isinstance(failed, list):
+        return "SYNC_INVALID_RESPONSE: failed must be a JSON array"
+    if status != "ok" or failed:
+        return f"SYNC_APPLICATION_FAILURE: status={status!r}, failed_count={len(failed)}"
+    if not isinstance(synced_chunks, int) or isinstance(synced_chunks, bool):
+        return "SYNC_INVALID_RESPONSE: synced_chunks must be an integer"
+    if synced_chunks != submitted_count:
+        return f"SYNC_COUNT_MISMATCH: submitted={submitted_count}, synced={synced_chunks}"
+    return None
+
+
 class InvokeParam(ComponentParamBase):
     """
     Define the Crawler component parameters.
@@ -51,6 +116,9 @@ class InvokeParam(ComponentParamBase):
         self.timeout = 60
         self.clean_html = False
         self.datatype = "json"  # New parameter to determine data posting type
+        # None keeps legacy body-pass-through except for the MedLink sync
+        # contract, which is detected from its stable endpoint and payload.
+        self.fail_on_http_error = None
 
     def check(self):
         self.check_valid_value(self.method.lower(), "Type of content from the crawler", ["get", "post", "put"])
@@ -141,54 +209,88 @@ class Invoke(ComponentBase, ABC):
         if re.sub(r"https?:?/?/?", "", self._param.proxy):
             proxies = {"http": self._param.proxy, "https": self._param.proxy}
 
-        last_e = ""
-        for _ in range(self._param.max_retries + 1):
+        sync_request = _is_medlink_sync_request(url, args)
+        configured_strictness = getattr(self._param, "fail_on_http_error", None)
+        strict_http_errors = configured_strictness if isinstance(configured_strictness, bool) else sync_request
+        retry_safe = _request_is_retry_safe(method, headers)
+        last_error = ""
+        attempts = self._param.max_retries + 1
+        for attempt in range(attempts):
             if self.check_if_canceled("Invoke processing"):
                 return
 
             try:
                 if method == "get":
                     response = requests.get(url=url, params=args, headers=headers, proxies=proxies, timeout=self._param.timeout)
-                    if self._param.clean_html:
-                        sections = HtmlParser()(None, response.content)
-                        self.set_output("result", "\n".join(sections))
-                    else:
-                        self.set_output("result", response.text)
 
                 if method == "put":
                     if self._param.datatype.lower() == "json":
                         response = requests.put(url=url, json=args, headers=headers, proxies=proxies, timeout=self._param.timeout)
                     else:
                         response = requests.put(url=url, data=args, headers=headers, proxies=proxies, timeout=self._param.timeout)
-                    if self._param.clean_html:
-                        sections = HtmlParser()(None, response.content)
-                        self.set_output("result", "\n".join(sections))
-                    else:
-                        self.set_output("result", response.text)
 
                 if method == "post":
                     if self._param.datatype.lower() == "json":
                         response = requests.post(url=url, json=args, headers=headers, proxies=proxies, timeout=self._param.timeout)
                     else:
                         response = requests.post(url=url, data=args, headers=headers, proxies=proxies, timeout=self._param.timeout)
-                    if self._param.clean_html:
-                        sections = HtmlParser()(None, response.content)
-                        self.set_output("result", "\n".join(sections))
-                    else:
-                        self.set_output("result", response.text)
+
+                if strict_http_errors and not 200 <= response.status_code <= 299:
+                    error_message = _http_error_message(response, sync_request=sync_request)
+                    body_bytes, body_hash = _response_diagnostics(response)
+                    logging.warning(
+                        "Invoke HTTP failure attempt=%s/%s status=%s retryable=%s retry_safe=%s body_bytes=%s body_sha256=%s",
+                        attempt + 1,
+                        attempts,
+                        response.status_code,
+                        _is_retryable_http_status(response.status_code),
+                        retry_safe,
+                        body_bytes,
+                        body_hash,
+                    )
+                    if _is_retryable_http_status(response.status_code) and retry_safe and attempt + 1 < attempts:
+                        time.sleep(_retry_delay(response, attempt, self._param.delay_after_error))
+                        last_error = error_message
+                        continue
+                    self.set_output("_ERROR", error_message)
+                    return f"Http request error: {error_message}"
+
+                if sync_request:
+                    sync_error = _validate_medlink_sync_response(response, len(args["chunks"]))
+                    if sync_error:
+                        body_bytes, body_hash = _response_diagnostics(response)
+                        logging.error(
+                            "Invoke MedLink sync contract failure error=%s body_bytes=%s body_sha256=%s",
+                            sync_error,
+                            body_bytes,
+                            body_hash,
+                        )
+                        self.set_output("_ERROR", sync_error)
+                        return f"Http request error: {sync_error}"
+
+                if self._param.clean_html:
+                    sections = HtmlParser()(None, response.content)
+                    self.set_output("result", "\n".join(sections))
+                else:
+                    self.set_output("result", response.text)
 
                 return self.output("result")
             except Exception as e:
                 if self.check_if_canceled("Invoke processing"):
                     return
 
-                last_e = e
-                logging.exception(f"Http request error: {e}")
-                time.sleep(self._param.delay_after_error)
+                error_code = "SYNC_TRANSPORT_ERROR" if sync_request else "HTTP_TRANSPORT_ERROR"
+                last_error = f"{error_code}: {type(e).__name__}"
+                logging.exception("Invoke transport error attempt=%s/%s", attempt + 1, attempts)
+                if retry_safe and attempt + 1 < attempts:
+                    time.sleep(_retry_delay(None, attempt, self._param.delay_after_error))
+                    continue
+                self.set_output("_ERROR", last_error)
+                return f"Http request error: {last_error}"
 
-        if last_e:
-            self.set_output("_ERROR", str(last_e))
-            return f"Http request error: {last_e}"
+        if last_error:
+            self.set_output("_ERROR", last_error)
+            return f"Http request error: {last_error}"
 
         assert False, self.output()
 

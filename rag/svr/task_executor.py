@@ -696,7 +696,38 @@ async def embedding(docs, mdl, parser_config=None, callback=None):
     return tk_count, vector_size
 
 
-async def run_dataflow(task: dict):
+def _dataflow_requires_non_empty_chunks(dsl: str | dict) -> bool:
+    """Return the pipeline's empty-output policy without changing legacy flows.
+
+    New DSLs can declare the policy explicitly. Existing MedLink pipelines are
+    recognized by their custom SmartSplitter component so the hotfix takes
+    effect without rewriting persisted canvases. An explicit ``False`` always
+    wins and preserves a legitimately empty pipeline.
+    """
+    if isinstance(dsl, str):
+        try:
+            dsl = json.loads(dsl)
+        except (json.JSONDecodeError, TypeError):
+            return False
+    if not isinstance(dsl, dict):
+        return False
+
+    explicit_policy = dsl.get("require_non_empty_chunks")
+    if isinstance(explicit_policy, bool):
+        return explicit_policy
+
+    components = dsl.get("components")
+    if not isinstance(components, dict):
+        return False
+    return any(
+        isinstance(component, dict)
+        and isinstance(component.get("obj"), dict)
+        and component["obj"].get("component_name") == "SmartSplitter"
+        for component in components.values()
+    )
+
+
+async def run_dataflow(task: dict) -> bool:
     from api.db.services.canvas_service import UserCanvasService
     from rag.flow.pipeline import Pipeline
 
@@ -715,6 +746,7 @@ async def run_dataflow(task: dict):
         assert e, "Pipeline log not found."
         dsl = pipeline_log.dsl
         dataflow_id = pipeline_log.pipeline_id
+    require_non_empty_chunks = _dataflow_requires_non_empty_chunks(dsl)
     pipeline = Pipeline(
         dsl,
         tenant_id=task["tenant_id"],
@@ -728,16 +760,37 @@ async def run_dataflow(task: dict):
         pipeline.globals["allow_examination_report_table_text"] = True
     chunks = await pipeline.run(file=task["file"]) if task.get("file") else await pipeline.run()
     if doc_id == CANVAS_DEBUG_DOC_ID:
-        return
+        return True
+
+    if pipeline.error:
+        task_time_cost = timer() - task_start_ts
+        error_message = pipeline.error.removeprefix("[ERROR]").strip()
+        set_progress(task_id, prog=-1, msg=error_message)
+        logging.error(
+            "[Failed] Pipeline component failed, doc=%s, elapsed=%.2f, error=%s",
+            doc_id,
+            task_time_cost,
+            pipeline.error,
+        )
+        PipelineOperationLogService.create(document_id=doc_id, pipeline_id=dataflow_id,
+                                           task_type=PipelineTaskType.PARSE, dsl=str(pipeline))
+        return False
 
     if not chunks or chunks.get("chunks") == []:
         task_time_cost = timer() - task_start_ts
-        set_progress(task_id, prog=1., msg="No chunks produced. Task done ({:.2f}s)".format(task_time_cost))
-        DocumentService.increment_chunk_num(doc_id, task_dataset_id, 0, 0, task_time_cost)
-        logging.info("[Done] No chunks from pipeline, doc=%s, elapsed:%.2f", doc_id, task_time_cost)
+        if require_non_empty_chunks:
+            error_message = f"PIPELINE_ZERO_CHUNKS: required non-empty parsing task produced zero chunks ({task_time_cost:.2f}s)"
+            set_progress(task_id, prog=-1, msg=error_message)
+            logging.error("[Failed] %s, doc=%s", error_message, doc_id)
+            succeeded = False
+        else:
+            set_progress(task_id, prog=1., msg="No chunks produced. Task done ({:.2f}s)".format(task_time_cost))
+            DocumentService.increment_chunk_num(doc_id, task_dataset_id, 0, 0, task_time_cost)
+            logging.info("[Done] Allowed empty output from pipeline, doc=%s, elapsed:%.2f", doc_id, task_time_cost)
+            succeeded = True
         PipelineOperationLogService.create(document_id=doc_id, pipeline_id=dataflow_id,
                                            task_type=PipelineTaskType.PARSE, dsl=str(pipeline))
-        return
+        return succeeded
 
     embedding_token_consumption = chunks.get("embedding_token_consumption", 0)
     if chunks.get("chunks"):
@@ -791,7 +844,7 @@ async def run_dataflow(task: dict):
             set_progress(task_id, prog=-1, msg=f"[ERROR]: {e}")
             PipelineOperationLogService.create(document_id=doc_id, pipeline_id=dataflow_id,
                                                task_type=PipelineTaskType.PARSE, dsl=str(pipeline))
-            return
+            return False
 
     metadata = {}
     for ck in chunks:
@@ -863,7 +916,7 @@ async def run_dataflow(task: dict):
     if not e:
         PipelineOperationLogService.create(document_id=doc_id, pipeline_id=dataflow_id,
                                            task_type=PipelineTaskType.PARSE, dsl=str(pipeline))
-        return
+        return False
 
     time_cost = timer() - start_ts
     task_time_cost = timer() - task_start_ts
@@ -874,6 +927,7 @@ async def run_dataflow(task: dict):
                                                                         task_time_cost))
     PipelineOperationLogService.create(document_id=doc_id, pipeline_id=dataflow_id, task_type=PipelineTaskType.PARSE,
                                        dsl=str(pipeline))
+    return True
 
 
 @timeout(3600)
@@ -1043,8 +1097,7 @@ async def do_handle_task(task):
         return
 
     if task_type == "dataflow" and task.get("doc_id", "") == CANVAS_DEBUG_DOC_ID:
-        await run_dataflow(task)
-        return
+        return await run_dataflow(task)
 
     task_id = task["id"]
     task_from_page = task["from_page"]
@@ -1096,8 +1149,7 @@ async def do_handle_task(task):
     init_kb(task, vector_size)
 
     if task_type[:len("dataflow")] == "dataflow":
-        await run_dataflow(task)
-        return
+        return await run_dataflow(task)
 
     if task_type == "raptor":
         ok, kb = KnowledgebaseService.get_by_id(task_dataset_id)
@@ -1307,10 +1359,13 @@ async def handle_task():
     try:
         logging.info(f"handle_task begin for task {json.dumps(task)}")
         CURRENT_TASKS[task["id"]] = copy.deepcopy(task)
-        await do_handle_task(task)
-        DONE_TASKS += 1
+        succeeded = await do_handle_task(task)
+        if succeeded is False:
+            FAILED_TASKS += 1
+        else:
+            DONE_TASKS += 1
         CURRENT_TASKS.pop(task_id, None)
-        logging.info(f"handle_task done for task {json.dumps(task)}")
+        logging.info(f"handle_task finished success={succeeded is not False} for task {json.dumps(task)}")
     except TaskCanceledException as e:
         DONE_TASKS += 1
         CURRENT_TASKS.pop(task_id, None)

@@ -19,6 +19,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+# ---- 钉死 base 镜像：确保本地存在（缺失则从私服拉） -------------------------
+if [ -f "$SCRIPT_DIR/ensure-base-images.sh" ]; then
+  bash "$SCRIPT_DIR/ensure-base-images.sh"
+fi
+
 # ---- 颜色 ------------------------------------------------------------------
 RED='\033[0;31m'
 GREEN='\033[0;32m'

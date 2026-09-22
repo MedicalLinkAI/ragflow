@@ -1,0 +1,15 @@
+# base-images.lock — 钉死的私服 base 镜像审计链（核实于 2026-09-21/22）
+# 格式: <harbor tag>  origin=<生产锚点: docker.io 引用@digest（09-18 发版版）>  harbor_manifest=<私服 tag 当前 manifest digest>  config=<镜像 config digest（本地=远端同一性纽带）>
+# 升级流程: 新 digest 推私服打新 tag → 更新本文件与 Dockerfile/ensure-base-images.sh → review → 提交。
+container-registry.dev.futurefab.cn/kca-medlinkai/ubuntu:69cecf4-20260920
+  origin=docker.io/library/ubuntu:24.04@sha256:69cecf4bbf72d2d44a9eef1b71fb98c7fb973d78af11399deccef19beb008ad9
+  harbor_manifest=sha256:5f41343f6c8ca21d8659a443cc1e3b54e90e742aea1f2ec8646bd99a939389f4
+  config=sha256:6232b38791000e3818b58d8847b5a8f5612d606929e01156dd8febc423e0f2ef
+container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920
+  origin=docker.io/infiniflow/ragflow_deps:latest@sha256:e69762c256ea2338a786a9b2f003da8e91e5e69b26bb6797c2206276ce32e5ff
+  harbor_manifest=sha256:735147fb97c3db07258395bdad16dbfbe75000513b6d4c640c38e7e459cede80
+  config=sha256:b037b68783f9a982811ff3b88b907cc77b662b0f848e641ceeb8d794d4bfb0dc
+container-registry.dev.futurefab.cn/kca-medlinkai/nginx:31bad00-20260920
+  origin=docker.io/library/nginx:1.25.4-alpine@sha256:31bad00311cb5eeb8a6648beadcf67277a175da89989f14727420a80e2e76742
+  harbor_manifest=sha256:aec92fb33db4f16017abeb96582cf6a381f50ed69c24902762c439553647d3f5
+  config=sha256:e289a478ace02cd72f0a71a5b2ec0594495e1fae85faa10aae3b0da530812608

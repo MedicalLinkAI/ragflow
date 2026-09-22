@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import base64
+import html
 import json
 import logging
 import time
@@ -168,11 +169,15 @@ EXAMINATION_TEXT_PROMPT = (
     "5. 严禁输出水印文字\n"
     "6. 双栏布局时，左右栏分别作为独立条目\n"
     "\n"
-    "## 严禁提取以下内容到 text_lines\n"
+    "## 严禁提取内容\n"
     "- ⚠️ 肺容积、通气功能、弥散功能等区域的内容（含该区域的小标题）\n"
-    "- 表格标题行/表头行（如 Parameter、UM、Pred.、BEST#1 等列标题）\n"
-    "- 表格数据行（如 FVC、FEV1、PEF 等参数行及其对应的数值）\n"
-    "- 参考值表、对比表等任何行列对齐的数据区域\n"
+    "- ⚠️ 任何表格内容（无论是否有边框线、无论是否包含数值）：\n"
+    "  - 表格特征：多列内容用空格或制表符对齐、有表头行、行列结构清晰\n"
+    "  - 表格标题行/表头行（如 Parameter、UM、Pred.、BEST#1、预计值、实测值 等列标题）\n"
+    "  - 表格数据行（如 FVC (L) 2.80 1.99 70 2.39 85 +20 这样的多列数值行）\n"
+    "  - 参考值对照表（如 FeNO参考值（>12岁） <25ppb 非嗜酸性气道炎症 这样的多列对照内容，即使主要是文字而非数值，也是表格）\n"
+    "  - 任何行列对齐的数据区域，包括：参考值表、对比表、分类表、对照表\n"
+    "  - 判断标准：如果页面上有内容呈现为多列对齐的行列结构（无论列内容是数值还是文字），就是表格，严禁提取其中的任何行（包括表头和数据行）\n"
     "- 坐标图/曲线图/趋势图/历史图中的任何内容（图表标题、坐标轴刻度值、坐标轴标签等）\n"
     "\n"
     "## 以下区域属于叙述文字，必须提取\n"
@@ -256,6 +261,96 @@ def _strip_fence(text: str) -> str:
     text = re.sub(r"^```(?:json|latex|tex)?\s*\n?", "", text)
     text = re.sub(r"\n?\s*```$", "", text)
     return text.strip()
+
+
+def _normalize_for_comparison(text: str) -> str:
+    """Normalize text for comparison: lowercase, fullwidth→halfwidth, remove spaces/punctuation."""
+    import unicodedata
+    text = text.lower()
+    text = unicodedata.normalize('NFKC', text)  # fullwidth → halfwidth
+    text = re.sub(r'\s+', '', text)             # remove all whitespace
+    text = re.sub(r'[^\w]', '', text)           # remove all non-word chars
+    return text
+
+
+def _build_table_text_index(tables_html: list[str]) -> tuple[set[str], set[str]]:
+    """Build an index of table cell texts for leak detection.
+
+    Returns:
+        (cell_texts, cell_bigrams):
+        - cell_texts: set of normalized cell texts (for substring matching)
+        - cell_bigrams: set of all character bigrams from all cells (for fuzzy matching)
+    """
+    cell_texts = set()
+    cell_bigrams = set()
+    if not tables_html:
+        return cell_texts, cell_bigrams
+
+    cell_pattern = re.compile(r'<t[hd][^>]*>(.*?)</t[hd]>', re.IGNORECASE | re.DOTALL)
+
+    for table_html in tables_html:
+        unescaped = html.unescape(table_html)
+        matches = cell_pattern.findall(unescaped)
+        for cell_content in matches:
+            text = re.sub(r'<[^>]+>', '', cell_content)
+            normalized = _normalize_for_comparison(text)
+            if normalized:
+                cell_texts.add(normalized)
+                # Extract character bigrams
+                for i in range(len(normalized) - 1):
+                    cell_bigrams.add(normalized[i:i+2])
+
+    return cell_texts, cell_bigrams
+
+
+def _is_table_leak(
+    text_line: str,
+    cell_texts: set[str],
+    cell_bigrams: set[str],
+    threshold: float = 0.7,
+    min_bigrams: int = 5,
+) -> bool:
+    """Check if a text line is likely table content that leaked through.
+
+    Uses two-level matching:
+    1. Substring match: normalized line is substring of a cell (or vice versa),
+       only for cells with length >= 4
+    2. Bigram match: character bigrams overlap ratio >= threshold,
+       only if line has >= min_bigrams bigrams
+
+    Args:
+        text_line: The text line to check
+        cell_texts: Set of normalized cell texts from HTML tables
+        cell_bigrams: Set of all character bigrams from all cells
+        threshold: Bigram overlap ratio threshold
+        min_bigrams: Minimum number of bigrams required for bigram matching
+
+    Returns:
+        True if the line appears to be table content
+    """
+    if (not cell_texts and not cell_bigrams) or not text_line:
+        return False
+
+    normalized_line = _normalize_for_comparison(text_line)
+    if len(normalized_line) < 2:
+        return False
+
+    # Level 1: Substring match (only for cells with length >= 4)
+    for cell_text in cell_texts:
+        if len(cell_text) >= 4:
+            if normalized_line in cell_text or cell_text in normalized_line:
+                return True
+
+    # Level 2: Bigram match (only if line has enough bigrams)
+    line_bigrams = {normalized_line[i:i+2] for i in range(len(normalized_line) - 1)}
+    if len(line_bigrams) < min_bigrams:
+        return False
+
+    if not cell_bigrams:
+        return False
+
+    matches = sum(1 for bg in line_bigrams if bg in cell_bigrams)
+    return matches / len(line_bigrams) >= threshold
 
 
 def _fix_tabular_colspec(latex: str, max_cols: int = 20) -> str:
@@ -1108,6 +1203,23 @@ class QwenVLParser(RAGFlowPdfParser):
                     s for s in parsed.get("table_sections", [])
                     if isinstance(s, str) and s in ("findings", "conclusion")
                 ]
+
+        # ── Post-filter: remove text lines that leaked from tables ──
+        # Even with explicit prompt instructions, VLM may still extract table content as text.
+        # Use the extracted HTML tables to identify and filter out such leaks.
+        if tables_html and text_lines:
+            cell_texts, cell_bigrams = _build_table_text_index(tables_html)
+            original_count = len(text_lines)
+            text_lines = [
+                line for line in text_lines
+                if not _is_table_leak(line, cell_texts, cell_bigrams, threshold=0.7, min_bigrams=5)
+            ]
+            filtered_count = original_count - len(text_lines)
+            if filtered_count > 0:
+                logging.info(
+                    f"{self._log_tag} page={page_1based} ERT post-filter: "
+                    f"removed {filtered_count} text lines that matched table content"
+                )
 
         logging.info(
             f"{self._log_tag} page={page_1based} ERT: "

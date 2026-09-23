@@ -8,7 +8,7 @@ set -euo pipefail
 
 REFS=(
   "container-registry.dev.futurefab.cn/kca-medlinkai/ubuntu:69cecf4-20260920"
-  "container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920"
+  "container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:a79928c-20260923"
   "container-registry.dev.futurefab.cn/kca-medlinkai/nginx:31bad00-20260920"
 )
 

@@ -62,26 +62,21 @@ RUN --mount=type=cache,id=ragflow_apt,target=/var/cache/apt,sharing=locked \
     apt install -y fonts-freefont-ttf fonts-noto-cjk && \
     apt install -y postgresql-client
 
-# Download resource from GitHub to /usr/share/infinity
-RUN mkdir -p /usr/share/infinity/resource && \
-    if [ "$NEED_MIRROR" == "1" ]; then \
-        timeout 600 git clone --depth 1 --single-branch https://gitee.com/infiniflow/resource /tmp/resource || \
-        git clone --depth 1 --single-branch https://github.com/infiniflow/resource.git /tmp/resource; \
-    else \
-        git clone --depth 1 --single-branch https://github.com/infiniflow/resource.git /tmp/resource; \
-    fi && \
-    cp -r /tmp/resource/* /usr/share/infinity/resource && \
+# resource 改为私服预烘快照离线解包（预烘件3；commit 与 sha256 见 deploy/deps-manifest.sha256）
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:a79928c-20260923,source=/deps-extra,target=/depsx \
+    echo "fef749ed41770642f8ee9993e57dd40d8f7bf61dafdcaf826f4e483b51ae36d2  /depsx/resource/resource-snapshot.tar.gz" | sha256sum -c - && \
+    mkdir -p /usr/share/infinity/resource /tmp/resource && \
+    tar -xzf /depsx/resource/resource-snapshot.tar.gz -C /tmp/resource && \
+    git -C /tmp/resource rev-parse HEAD > /usr/share/infinity/resource/.baked-commit && \
+    (cd /tmp/resource && tar -cf - --exclude=.git .) | tar -xf - -C /usr/share/infinity/resource && \
     rm -rf /tmp/resource
 
-# nginx.org apt repo: no reliable China mirror verified (tuna 404 on 2026-09-22);
-# steady-state covered by BuildKit cache, only re-hit on layer invalidation.
+# nginx 改为私服预烘件离线安装（预烘件1；sha256 见 deploy/deps-manifest.sha256；依赖缺口由国内 apt 源补齐）
 ARG NGINX_VERSION=1.29.5-1~noble
-RUN --mount=type=cache,id=ragflow_apt,target=/var/cache/apt,sharing=locked \
-    mkdir -p /etc/apt/keyrings && \
-    curl --retry 5 --retry-delay 2 --retry-all-errors -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor -o /etc/apt/keyrings/nginx-archive-keyring.gpg && \
-    echo "deb [signed-by=/etc/apt/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/mainline/ubuntu/ noble nginx" > /etc/apt/sources.list.d/nginx.list && \
-    apt -o Acquire::Retries=5 update && \
-    apt -o Acquire::Retries=5 install -y nginx=${NGINX_VERSION} && \
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:a79928c-20260923,source=/deps-extra,target=/depsx \
+    echo "048c9170c5ac529c8d0e0b65944c233569a5c4de2e08434cb9eb9f06e7a9c4d4  /depsx/nginx/nginx_1.29.5-1~noble_amd64.deb" | sha256sum -c - && \
+    dpkg -i /depsx/nginx/nginx_1.29.5-1~noble_amd64.deb && \
+    apt -o Acquire::Retries=5 -f install -y && \
     apt-mark hold nginx
 
 # Install uv
@@ -111,21 +106,13 @@ RUN curl -fsSL https://registry.npmmirror.com/-/binary/node/v20.19.0/node-v20.19
     rm -f /tmp/node.tar.xz && \
     node --version && npm --version
 
-# Add msssql ODBC driver
-# macOS ARM64 environment, install msodbcsql18.
-# general x86_64 environment, install msodbcsql17.
-RUN --mount=type=cache,id=ragflow_apt,target=/var/cache/apt,sharing=locked \
-    curl https://packages.microsoft.com/keys/microsoft.asc | apt-key add - && \
-    curl https://packages.microsoft.com/config/ubuntu/22.04/prod.list > /etc/apt/sources.list.d/mssql-release.list && \
-    apt update && \
-    arch="$(uname -m)"; \
-    if [ "$arch" = "arm64" ] || [ "$arch" = "aarch64" ]; then \
-        # ARM64 (macOS/Apple Silicon or Linux aarch64) \
-        ACCEPT_EULA=Y apt install -y unixodbc-dev msodbcsql18; \
-    else \
-        # x86_64 or others \
-        ACCEPT_EULA=Y apt install -y unixodbc-dev msodbcsql17; \
-    fi || \
+# 微软 ODBC 驱动改为私服预烘件离线安装（预烘件2；仅 x86_64，钉 msodbcsql17=17.11.1.1-1；sha256 见 deploy/deps-manifest.sha256）
+# unixodbc-dev 仍走国内 ubuntu 源；arm64 构建需另行预烘 msodbcsql18（当前发布仅 x86_64）
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:a79928c-20260923,source=/deps-extra,target=/depsx \
+    { [ "$(uname -m)" = "x86_64" ] || { echo "预烘 msodbcsql17 仅支持 x86_64"; exit 1; }; } && \
+    echo "11cbdc0bc3f67eb9c1932f98dd1eab19d487efa772a53c3b2e73c192147da5c0  /depsx/mssql/msodbcsql17_17.11.1.1-1_amd64.deb" | sha256sum -c - && \
+    apt -o Acquire::Retries=5 install -y unixodbc-dev && \
+    ACCEPT_EULA=Y dpkg -i /depsx/mssql/msodbcsql17_17.11.1.1-1_amd64.deb || \
     { echo "Failed to install ODBC driver"; exit 1; }
 
 

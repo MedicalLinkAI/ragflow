@@ -5,7 +5,7 @@ ARG RAGFLOW_IMAGE=ragflow:dev
 
 FROM ${RAGFLOW_IMAGE} AS source
 
-FROM nginx:1.25.4-alpine
+FROM container-registry.dev.futurefab.cn/kca-medlinkai/nginx:31bad00-20260920
 
 # 从 RAGflow 主镜像中复制前端构建产物
 COPY --from=source /ragflow/web/dist /usr/share/nginx/html

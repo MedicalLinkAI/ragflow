@@ -1,5 +1,5 @@
 # base stage
-FROM ubuntu:24.04 AS base
+FROM container-registry.dev.futurefab.cn/kca-medlinkai/ubuntu:69cecf4-20260920 AS base
 USER root
 SHELL ["/bin/bash", "-c"]
 
@@ -9,7 +9,7 @@ WORKDIR /ragflow
 
 # copy models downloaded via download_deps.py
 RUN mkdir -p /ragflow/rag/res/deepdoc /root/.ragflow
-RUN --mount=type=bind,from=infiniflow/ragflow_deps:latest,source=/huggingface.co,target=/huggingface.co \
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920,source=/huggingface.co,target=/huggingface.co \
     tar --exclude='.*' -cf - \
         /huggingface.co/InfiniFlow/text_concat_xgb_v1.0 \
         /huggingface.co/InfiniFlow/deepdoc \
@@ -17,7 +17,7 @@ RUN --mount=type=bind,from=infiniflow/ragflow_deps:latest,source=/huggingface.co
 
 # https://github.com/chrismattmann/tika-python
 # This is the only way to run python-tika without internet access. Without this set, the default is to check the tika version and pull latest every time from Apache.
-RUN --mount=type=bind,from=infiniflow/ragflow_deps:latest,source=/,target=/deps \
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920,source=/,target=/deps \
     cp -r /deps/nltk_data /root/ && \
     TIKA_JAR="$(find /deps -maxdepth 1 -name 'tika-server-standard-*.jar' | sort | tail -n 1)" && \
     TIKA_MD5="${TIKA_JAR}.md5" && \
@@ -36,11 +36,14 @@ ENV DEBIAN_FRONTEND=noninteractive
 # selenium:      libatk-bridge2.0-0                       chrome-linux64-121-0-6167-85
 # Building C extensions: libpython3-dev libgtk-4-1 libnss3 xdg-utils libgbm-dev
 RUN --mount=type=cache,id=ragflow_apt,target=/var/cache/apt,sharing=locked \
+    if [ "$NEED_MIRROR" == "1" ]; then \
+        sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.tuna.tsinghua.edu.cn/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources; \
+        sed -i 's|http://security.ubuntu.com/ubuntu|http://mirrors.tuna.tsinghua.edu.cn/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources; \
+    fi; \
     apt update && \
     apt --no-install-recommends install -y ca-certificates; \
     if [ "$NEED_MIRROR" == "1" ]; then \
-        sed -i 's|http://archive.ubuntu.com/ubuntu|https://mirrors.tuna.tsinghua.edu.cn/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources; \
-        sed -i 's|http://security.ubuntu.com/ubuntu|https://mirrors.tuna.tsinghua.edu.cn/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources; \
+        sed -i 's|http://mirrors.tuna.tsinghua.edu.cn/ubuntu|https://mirrors.tuna.tsinghua.edu.cn/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources; \
     fi; \
     rm -f /etc/apt/apt.conf.d/docker-clean && \
     echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache && \
@@ -59,27 +62,25 @@ RUN --mount=type=cache,id=ragflow_apt,target=/var/cache/apt,sharing=locked \
     apt install -y fonts-freefont-ttf fonts-noto-cjk && \
     apt install -y postgresql-client
 
-# Download resource from GitHub to /usr/share/infinity
-RUN mkdir -p /usr/share/infinity/resource && \
-    if [ "$NEED_MIRROR" == "1" ]; then \
-        git clone --depth 1 --single-branch https://gitee.com/infiniflow/resource /tmp/resource; \
-    else \
-        git clone --depth 1 --single-branch https://github.com/infiniflow/resource.git /tmp/resource; \
-    fi && \
-    cp -r /tmp/resource/* /usr/share/infinity/resource && \
+# resource 改为私服预烘快照离线解包（预烘件3；commit 与 sha256 见 deploy/deps-manifest.sha256）
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:a79928c-20260923,source=/deps-extra,target=/depsx \
+    echo "fef749ed41770642f8ee9993e57dd40d8f7bf61dafdcaf826f4e483b51ae36d2  /depsx/resource/resource-snapshot.tar.gz" | sha256sum -c - && \
+    mkdir -p /usr/share/infinity/resource /tmp/resource && \
+    tar -xzf /depsx/resource/resource-snapshot.tar.gz -C /tmp/resource && \
+    git -C /tmp/resource rev-parse HEAD > /usr/share/infinity/resource/.baked-commit && \
+    (cd /tmp/resource && tar -cf - --exclude=.git .) | tar -xf - -C /usr/share/infinity/resource && \
     rm -rf /tmp/resource
 
+# nginx 改为私服预烘件离线安装（预烘件1；sha256 见 deploy/deps-manifest.sha256；依赖缺口由国内 apt 源补齐）
 ARG NGINX_VERSION=1.29.5-1~noble
-RUN --mount=type=cache,id=ragflow_apt,target=/var/cache/apt,sharing=locked \
-    mkdir -p /etc/apt/keyrings && \
-    curl --retry 5 --retry-delay 2 --retry-all-errors -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor -o /etc/apt/keyrings/nginx-archive-keyring.gpg && \
-    echo "deb [signed-by=/etc/apt/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/mainline/ubuntu/ noble nginx" > /etc/apt/sources.list.d/nginx.list && \
-    apt -o Acquire::Retries=5 update && \
-    apt -o Acquire::Retries=5 install -y nginx=${NGINX_VERSION} && \
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:a79928c-20260923,source=/deps-extra,target=/depsx \
+    echo "048c9170c5ac529c8d0e0b65944c233569a5c4de2e08434cb9eb9f06e7a9c4d4  /depsx/nginx/nginx_1.29.5-1~noble_amd64.deb" | sha256sum -c - && \
+    dpkg -i /depsx/nginx/nginx_1.29.5-1~noble_amd64.deb && \
+    apt -o Acquire::Retries=5 -f install -y && \
     apt-mark hold nginx
 
 # Install uv
-RUN --mount=type=bind,from=infiniflow/ragflow_deps:latest,source=/,target=/deps \
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920,source=/,target=/deps \
     if [ "$NEED_MIRROR" == "1" ]; then \
         mkdir -p /etc/uv && \
         echo 'python-install-mirror = "https://registry.npmmirror.com/-/binary/python-build-standalone/"' > /etc/uv/uv.toml && \
@@ -99,44 +100,34 @@ ENV PYTHONDONTWRITEBYTECODE=1 DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
     UV_HTTP_RETRIES=3
 ENV PATH=/root/.local/bin:$PATH
 
-# nodejs 12.22 on Ubuntu 22.04 is too old
-RUN --mount=type=cache,id=ragflow_apt,target=/var/cache/apt,sharing=locked \
-    curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
-    apt purge -y nodejs npm && \
-    apt autoremove -y && \
-    apt update && \
-    apt install -y nodejs
+# nodejs 20 from npmmirror binary mirror (nodesource is overseas-only; reachability verified 2026-09-22)
+RUN curl -fsSL https://registry.npmmirror.com/-/binary/node/v20.19.0/node-v20.19.0-linux-x64.tar.xz -o /tmp/node.tar.xz && \
+    tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 && \
+    rm -f /tmp/node.tar.xz && \
+    node --version && npm --version
 
-# Add msssql ODBC driver
-# macOS ARM64 environment, install msodbcsql18.
-# general x86_64 environment, install msodbcsql17.
-RUN --mount=type=cache,id=ragflow_apt,target=/var/cache/apt,sharing=locked \
-    curl https://packages.microsoft.com/keys/microsoft.asc | apt-key add - && \
-    curl https://packages.microsoft.com/config/ubuntu/22.04/prod.list > /etc/apt/sources.list.d/mssql-release.list && \
-    apt update && \
-    arch="$(uname -m)"; \
-    if [ "$arch" = "arm64" ] || [ "$arch" = "aarch64" ]; then \
-        # ARM64 (macOS/Apple Silicon or Linux aarch64) \
-        ACCEPT_EULA=Y apt install -y unixodbc-dev msodbcsql18; \
-    else \
-        # x86_64 or others \
-        ACCEPT_EULA=Y apt install -y unixodbc-dev msodbcsql17; \
-    fi || \
+# 微软 ODBC 驱动改为私服预烘件离线安装（预烘件2；仅 x86_64，钉 msodbcsql17=17.11.1.1-1；sha256 见 deploy/deps-manifest.sha256）
+# unixodbc-dev 仍走国内 ubuntu 源；arm64 构建需另行预烘 msodbcsql18（当前发布仅 x86_64）
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:a79928c-20260923,source=/deps-extra,target=/depsx \
+    { [ "$(uname -m)" = "x86_64" ] || { echo "预烘 msodbcsql17 仅支持 x86_64"; exit 1; }; } && \
+    echo "11cbdc0bc3f67eb9c1932f98dd1eab19d487efa772a53c3b2e73c192147da5c0  /depsx/mssql/msodbcsql17_17.11.1.1-1_amd64.deb" | sha256sum -c - && \
+    apt -o Acquire::Retries=5 install -y unixodbc-dev unixodbc odbcinst && \
+    ACCEPT_EULA=Y dpkg -i /depsx/mssql/msodbcsql17_17.11.1.1-1_amd64.deb || \
     { echo "Failed to install ODBC driver"; exit 1; }
 
 
 
 # Add dependencies of selenium
-RUN --mount=type=bind,from=infiniflow/ragflow_deps:latest,source=/chrome-linux64-121-0-6167-85,target=/chrome-linux64.zip \
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920,source=/chrome-linux64-121-0-6167-85,target=/chrome-linux64.zip \
     unzip /chrome-linux64.zip && \
     mv chrome-linux64 /opt/chrome && \
     ln -s /opt/chrome/chrome /usr/local/bin/
-RUN --mount=type=bind,from=infiniflow/ragflow_deps:latest,source=/chromedriver-linux64-121-0-6167-85,target=/chromedriver-linux64.zip \
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920,source=/chromedriver-linux64-121-0-6167-85,target=/chromedriver-linux64.zip \
     unzip -j /chromedriver-linux64.zip chromedriver-linux64/chromedriver && \
     mv chromedriver /usr/local/bin/ && \
     rm -f /usr/bin/google-chrome
 
-RUN --mount=type=bind,from=infiniflow/ragflow_deps:latest,source=/,target=/deps \
+RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920,source=/,target=/deps \
     if [ "$(uname -m)" = "x86_64" ]; then \
         dpkg -i /deps/libssl1.1_1.1.1f-1ubuntu2_amd64.deb; \
     elif [ "$(uname -m)" = "aarch64" ]; then \
@@ -168,7 +159,7 @@ RUN --mount=type=cache,id=ragflow_uv,target=/root/.cache/uv,sharing=locked \
 COPY web web
 COPY docs docs
 RUN --mount=type=cache,id=ragflow_npm,target=/root/.npm,sharing=locked \
-    cd web && npm install
+    cd web && npm install --registry=https://registry.npmmirror.com
 
 RUN cd web && NODE_OPTIONS="--max-old-space-size=4096" npm run build
 

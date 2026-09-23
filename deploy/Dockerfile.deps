@@ -1,0 +1,24 @@
+# ── ragflow-deps 预烘配方 ──
+# 作用：在旧 deps 标签（保留既有 8 件文件资源，字节级不变）基础上，
+#       追加 3 件预烘件（nginx deb / msodbcsql17 deb / resource 快照）＋清单，
+#       使 ragflow 构建对这 3 件零境外网络依赖。
+#
+# 构建方式（在 16 上执行；构建上下文 = 预烘工作目录）：
+#   cp <repo>/deploy/deps-manifest.sha256 /data/kca/verify/deps-bake/
+#   docker build -f <repo>/deploy/Dockerfile.deps \
+#     -t container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:<新标签> \
+#     /data/kca/verify/deps-bake
+#
+# 原料来源与校验值见 deploy/deps-manifest.sha256（sha256＋来源＋版本/commit）。
+# 升级政策：现阶段不同步 ragflow 上游；上游升级评估时手动更新预烘件与清单。
+
+FROM container-registry.dev.futurefab.cn/kca-medlinkai/ragflow-deps:e69762c-20260920 AS prev
+
+FROM scratch
+# 既有 8 件（HF 模型/nltk/tika/tiktoken/uv/chrome/chromedriver/libssl）原样保留
+COPY --from=prev / /
+# 新增 3 件预烘件
+COPY nginx/nginx_1.29.5-1~noble_amd64.deb /deps-extra/nginx/
+COPY mssql/msodbcsql17_17.11.1.1-1_amd64.deb /deps-extra/mssql/
+COPY resource/resource-snapshot.tar.gz /deps-extra/resource/
+COPY deps-manifest.sha256 /deps-extra/deps-manifest.sha256

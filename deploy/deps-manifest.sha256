@@ -1,0 +1,6 @@
+# ragflow-deps 预烘清单（bake 日期 2026-09-23，16 上实测下载）
+# 格式：sha256  镜像内路径  来源  版本/commit
+# 校验方式：ragflow Dockerfile 安装前 sha256sum -c；不匹配即构建失败
+048c9170c5ac529c8d0e0b65944c233569a5c4de2e08434cb9eb9f06e7a9c4d4  /deps-extra/nginx/nginx_1.29.5-1~noble_amd64.deb  https://nginx.org/packages/mainline/ubuntu/ (noble nginx)  1.29.5-1~noble
+11cbdc0bc3f67eb9c1932f98dd1eab19d487efa772a53c3b2e73c192147da5c0  /deps-extra/mssql/msodbcsql17_17.11.1.1-1_amd64.deb  https://packages.microsoft.com/ubuntu/22.04/prod (jammy main)  17.11.1.1-1
+fef749ed41770642f8ee9993e57dd40d8f7bf61dafdcaf826f4e483b51ae36d2  /deps-extra/resource/resource-snapshot.tar.gz  https://gitee.com/infiniflow/resource  commit f053c53f4b24554d3c929e6fe300dc664a320ccc

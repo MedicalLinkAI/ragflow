@@ -112,7 +112,8 @@ RUN --mount=type=bind,from=container-registry.dev.futurefab.cn/kca-medlinkai/rag
     { [ "$(uname -m)" = "x86_64" ] || { echo "预烘 msodbcsql17 仅支持 x86_64"; exit 1; }; } && \
     echo "11cbdc0bc3f67eb9c1932f98dd1eab19d487efa772a53c3b2e73c192147da5c0  /depsx/mssql/msodbcsql17_17.11.1.1-1_amd64.deb" | sha256sum -c - && \
     apt -o Acquire::Retries=5 install -y unixodbc-dev && \
-    ACCEPT_EULA=Y dpkg -i /depsx/mssql/msodbcsql17_17.11.1.1-1_amd64.deb || \
+    ACCEPT_EULA=Y dpkg -i /depsx/mssql/msodbcsql17_17.11.1.1-1_amd64.deb && \
+    apt -o Acquire::Retries=5 -f install -y || \
     { echo "Failed to install ODBC driver"; exit 1; }
 
 

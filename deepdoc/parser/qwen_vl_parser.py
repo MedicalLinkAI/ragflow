@@ -162,12 +162,12 @@ EXAMINATION_TEXT_PROMPT = (
     "你是一个专业的医疗文档OCR识别引擎。请逐行识别图片中除了「严禁提取内容」之外的所有叙述性文字内容。\n"
     "\n"
     "## 规则\n"
-    "1. 每一行叙述文字作为一个独立条目\n"
-    "2. 长段落按实际换行拆分为多行，每行单独一条\n"
-    "3. 同一行的标签+值（如'性别：女'、'检查日期：2026-01-01'）合并为一条\n"
-    "4. 输出范围仅限「以下区域属于叙述文字」列出的区域；页面上其余一切内容都不输出\n"
+    "0. ⚠️⚠️⚠️ 最高优先级：输出范围仅限「以下区域属于叙述文字」列出的区域；页面上其余一切内容都不输出，违反此规则将导致严重错误\n"
+    "1. 图片中的每一行叙述性文字对应输出数组中的一个元素，必须保持该行的完整内容\n"
+    "2. ⚠️ 严禁将同一行的多个字段拆分成多个条目——一行内容原样输出为一个元素\n"
+    "3. 长段落按实际换行拆分为多行，每行单独一条\n"
+    "4. 同一行的标签+值（如'性别：女'、'检查日期：2026-01-01'）合并为一条\n"
     "5. 严禁输出水印文字\n"
-    "6. 双栏布局时，左右栏分别作为独立条目\n"
     "\n"
     "## 严禁提取内容\n"
     "- ⚠️ 肺容积、通气功能、弥散功能等区域的内容（含该区域的小标题）\n"
@@ -180,13 +180,14 @@ EXAMINATION_TEXT_PROMPT = (
     "  - 判断标准：如果页面上有内容呈现为多列对齐的行列结构（无论列内容是数值还是文字），就是表格，严禁提取其中的任何行（包括表头和数据行）\n"
     "- 坐标图/曲线图/趋势图/历史图中的任何内容（图表标题、坐标轴刻度值、坐标轴标签等）\n"
     "\n"
-    "## 以下区域属于叙述文字，必须提取\n"
+    "## 以下区域属于叙述文字\n"
      "- 报告标题/页眉\n"
     "- 患者信息区（姓名、性别、年龄、科室、床号等）\n"
     "- 成句的叙述段落（检查所见、检查描述、结论、诊断意见、说明、声明、医嘱、注意事项等）\n"
     "- 签名区（医生签名、审核签名）\n"
     "\n"
     "## 输出格式\n"
+    "⚠️ 再次强调：只输出「以下区域属于叙述文字」中列出的区域，严禁输出「严禁提取内容」中的内容。\n"
     "直接输出JSON字符串数组，每个元素是该行的文本内容。\n"
     "请直接输出纯JSON数组，不要用markdown代码块包裹。"
 )
@@ -273,84 +274,82 @@ def _normalize_for_comparison(text: str) -> str:
     return text
 
 
-def _build_table_text_index(tables_html: list[str]) -> tuple[set[str], set[str]]:
-    """Build an index of table cell texts for leak detection.
+def _build_table_row_index(tables_html: list[str]) -> list[tuple[set[str], set[str]]]:
+    """Build a per-row index of table cells for leak detection.
 
-    Returns:
-        (cell_texts, cell_bigrams):
-        - cell_texts: set of normalized cell texts (for substring matching)
-        - cell_bigrams: set of all character bigrams from all cells (for fuzzy matching)
+    Returns a list of (row_cell_texts, row_cell_bigrams) tuples, one per <tr>.
     """
-    cell_texts = set()
-    cell_bigrams = set()
+    rows = []
     if not tables_html:
-        return cell_texts, cell_bigrams
+        return rows
 
+    tr_pattern = re.compile(r'<tr[^>]*>(.*?)</tr>', re.IGNORECASE | re.DOTALL)
     cell_pattern = re.compile(r'<t[hd][^>]*>(.*?)</t[hd]>', re.IGNORECASE | re.DOTALL)
 
     for table_html in tables_html:
         unescaped = html.unescape(table_html)
-        matches = cell_pattern.findall(unescaped)
-        for cell_content in matches:
-            text = re.sub(r'<[^>]+>', '', cell_content)
-            normalized = _normalize_for_comparison(text)
-            if normalized:
-                cell_texts.add(normalized)
-                # Extract character bigrams
-                for i in range(len(normalized) - 1):
-                    cell_bigrams.add(normalized[i:i+2])
+        for tr_match in tr_pattern.finditer(unescaped):
+            row_cell_texts = set()
+            row_cell_bigrams = set()
+            for cell_content in cell_pattern.findall(tr_match.group(1)):
+                text = re.sub(r'<[^>]+>', '', cell_content)
+                normalized = _normalize_for_comparison(text)
+                if normalized:
+                    row_cell_texts.add(normalized)
+                    for i in range(len(normalized) - 1):
+                        row_cell_bigrams.add(normalized[i:i+2])
+            if row_cell_texts:
+                rows.append((row_cell_texts, row_cell_bigrams))
 
-    return cell_texts, cell_bigrams
+    return rows
 
 
 def _is_table_leak(
     text_line: str,
-    cell_texts: set[str],
-    cell_bigrams: set[str],
-    threshold: float = 0.7,
+    table_rows: list[tuple[set[str], set[str]]],
+    threshold: float = 0.5,
     min_bigrams: int = 5,
 ) -> bool:
     """Check if a text line is likely table content that leaked through.
 
-    Uses two-level matching:
+    Matches the text line against each table row individually:
     1. Substring match: normalized line is substring of a cell (or vice versa),
        only for cells with length >= 4
-    2. Bigram match: character bigrams overlap ratio >= threshold,
+    2. Bigram match: character bigrams overlap ratio >= threshold with any row,
        only if line has >= min_bigrams bigrams
 
     Args:
         text_line: The text line to check
-        cell_texts: Set of normalized cell texts from HTML tables
-        cell_bigrams: Set of all character bigrams from all cells
+        table_rows: List of (row_cell_texts, row_cell_bigrams) per table row
         threshold: Bigram overlap ratio threshold
         min_bigrams: Minimum number of bigrams required for bigram matching
 
     Returns:
         True if the line appears to be table content
     """
-    if (not cell_texts and not cell_bigrams) or not text_line:
+    if not table_rows or not text_line:
         return False
 
     normalized_line = _normalize_for_comparison(text_line)
     if len(normalized_line) < 2:
         return False
 
-    # Level 1: Substring match (only for cells with length >= 4)
-    for cell_text in cell_texts:
-        if len(cell_text) >= 4:
-            if normalized_line in cell_text or cell_text in normalized_line:
+    line_bigrams = {normalized_line[i:i+2] for i in range(len(normalized_line) - 1)}
+
+    for row_cell_texts, row_cell_bigrams in table_rows:
+        # Level 1: Substring match (only for cells with length >= 4)
+        for cell_text in row_cell_texts:
+            if len(cell_text) >= 4:
+                if normalized_line in cell_text or cell_text in normalized_line:
+                    return True
+
+        # Level 2: Bigram match against this row
+        if len(line_bigrams) >= min_bigrams and row_cell_bigrams:
+            matches = sum(1 for bg in line_bigrams if bg in row_cell_bigrams)
+            if matches / len(line_bigrams) >= threshold:
                 return True
 
-    # Level 2: Bigram match (only if line has enough bigrams)
-    line_bigrams = {normalized_line[i:i+2] for i in range(len(normalized_line) - 1)}
-    if len(line_bigrams) < min_bigrams:
-        return False
-
-    if not cell_bigrams:
-        return False
-
-    matches = sum(1 for bg in line_bigrams if bg in cell_bigrams)
-    return matches / len(line_bigrams) >= threshold
+    return False
 
 
 def _fix_tabular_colspec(latex: str, max_cols: int = 20) -> str:
@@ -1208,11 +1207,11 @@ class QwenVLParser(RAGFlowPdfParser):
         # Even with explicit prompt instructions, VLM may still extract table content as text.
         # Use the extracted HTML tables to identify and filter out such leaks.
         if tables_html and text_lines:
-            cell_texts, cell_bigrams = _build_table_text_index(tables_html)
+            table_rows = _build_table_row_index(tables_html)
             original_count = len(text_lines)
             text_lines = [
                 line for line in text_lines
-                if not _is_table_leak(line, cell_texts, cell_bigrams, threshold=0.7, min_bigrams=5)
+                if not _is_table_leak(line, table_rows, threshold=0.5, min_bigrams=5)
             ]
             filtered_count = original_count - len(text_lines)
             if filtered_count > 0:

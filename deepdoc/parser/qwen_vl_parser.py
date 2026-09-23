@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import base64
+import html
 import json
 import logging
 import time
@@ -158,33 +159,35 @@ CLASSIFY_PROMPT_WITH_ERT = (
 # 叙述文字和参数表格的场景。拆分为两个独立 prompt 分别提取，比混合 prompt 更可靠。
 
 EXAMINATION_TEXT_PROMPT = (
-    "你是一个专业的医疗文档OCR识别引擎。请逐行识别图片中所有叙述性文字内容。\n"
+    "你是一个专业的医疗文档OCR识别引擎。请逐行识别图片中除了「严禁提取内容」之外的所有叙述性文字内容。\n"
     "\n"
     "## 规则\n"
-    "1. 每一行叙述文字作为一个独立条目\n"
-    "2. 长段落按实际换行拆分为多行，每行单独一条\n"
-    "3. 同一行的标签+值（如'性别：女'、'检查日期：2026-01-01'）合并为一条\n"
-    "4. 不得跳过任何叙述性文字，包括签名、日期、声明、页码等\n"
+    "0. ⚠️⚠️⚠️ 最高优先级：输出范围仅限「以下区域属于叙述文字」列出的区域；页面上其余一切内容都不输出，违反此规则将导致严重错误\n"
+    "1. 图片中的每一行叙述性文字对应输出数组中的一个元素，必须保持该行的完整内容\n"
+    "2. ⚠️ 严禁将同一行的多个字段拆分成多个条目——一行内容原样输出为一个元素\n"
+    "3. 长段落按实际换行拆分为多行，每行单独一条\n"
+    "4. 同一行的标签+值（如'性别：女'、'检查日期：2026-01-01'）合并为一条\n"
     "5. 严禁输出水印文字\n"
-    "6. 双栏布局时，左右栏分别作为独立条目\n"
     "\n"
-    "## 严禁提取以下内容到 text_lines\n"
-    "- 表格标题行/表头行（如 Parameter、UM、Pred.、BEST#1 等列标题）\n"
-    "- 表格数据行（如 FVC、FEV1、PEF 等参数行及其对应的数值）\n"
-    "- 参考值表、对比表等任何行列对齐的数据区域\n"
-    "- 测量参数区域：在'检测结果'、'测量参数'、'测定条件'等小标题下的键值对数据\n"
-    "  （如'呼气方式：在线'、'测定温度：26℃'、'呼气时间：10s'等），"
-    "  即使它们是两列键值对形式，也必须作为表格输出\n"
-    "- 坐标图/曲线图/趋势图中的任何内容（图表标题、坐标轴刻度值、坐标轴标签等）\n"
+    "## 严禁提取内容\n"
+    "- ⚠️ 肺容积、通气功能、弥散功能等区域的内容（含该区域的小标题）\n"
+    "- ⚠️ 任何表格内容（无论是否有边框线、无论是否包含数值）：\n"
+    "  - 表格特征：多列内容用空格或制表符对齐、有表头行、行列结构清晰\n"
+    "  - 表格标题行/表头行（如 Parameter、UM、Pred.、BEST#1、预计值、实测值 等列标题）\n"
+    "  - 表格数据行（如 FVC (L) 2.80 1.99 70 2.39 85 +20 这样的多列数值行）\n"
+    "  - 参考值对照表（如 FeNO参考值（>12岁） <25ppb 非嗜酸性气道炎症 这样的多列对照内容，即使主要是文字而非数值，也是表格）\n"
+    "  - 任何行列对齐的数据区域，包括：参考值表、对比表、分类表、对照表\n"
+    "  - 判断标准：如果页面上有内容呈现为多列对齐的行列结构（无论列内容是数值还是文字），就是表格，严禁提取其中的任何行（包括表头和数据行）\n"
+    "- 坐标图/曲线图/趋势图/历史图中的任何内容（图表标题、坐标轴刻度值、坐标轴标签等）\n"
     "\n"
-    "## 以下区域属于叙述文字，必须提取\n"
+    "## 以下区域属于叙述文字\n"
+     "- 报告标题/页眉\n"
     "- 患者信息区（姓名、性别、年龄、科室、床号等）\n"
-    "- 报告标题/页眉\n"
-    "- 检查所见/检查描述的叙述段落\n"
-    "- 结论/诊断意见的叙述段落\n"
+    "- 成句的叙述段落（检查所见、检查描述、结论、诊断意见、说明、声明、医嘱、注意事项等）\n"
     "- 签名区（医生签名、审核签名）\n"
     "\n"
     "## 输出格式\n"
+    "⚠️ 再次强调：只输出「以下区域属于叙述文字」中列出的区域，严禁输出「严禁提取内容」中的内容。\n"
     "直接输出JSON字符串数组，每个元素是该行的文本内容。\n"
     "请直接输出纯JSON数组，不要用markdown代码块包裹。"
 )
@@ -202,7 +205,27 @@ EXAMINATION_TABLE_PROMPT = (
     "6. 如果页面有多个独立表格，每个独立输出一个 <table>...</table>\n"
     "7. ⚠️ 患者基本信息区绝对不是表格，严禁提取！包括：姓名、性别、年龄、科室、床号、住院号、就诊卡号、检查时间等字段区域，"
     "即使这些字段排列整齐、有网格线或分隔线，也不是数据表格，不要提取为 <table>\n"
-    "8. 键值对不视为表格，不要提取为 <table>\n"
+    "8. 参考意义中的表格不要提取为 <table>\n"
+    "9. 键值对、坐标图/曲线图/趋势图/历史图等均不视为表格，不要提取为 <table>\n"
+    "10. Date、Time、测试日期、测试时间 等表示时间的行，其值（如 25-9-02、14:07:38）对应的一定是 药前 或 实测 或 实1 或 实2 或 药后 或 TEST1 或 TEST2 等实测值列，而非 预计值 或 % 等列。\n"
+    "11. 图片中的表格有倾斜时，如果表格没有边框线，则以左侧第一个有值的单元格为行锚点，顺着倾斜方向向右进行提取，并参照如下规则推断数据所在的行：\n"
+    "   （1）改善率 有值的前提一定是当前行里 药前 和 药后 有值\n"
+    "12. %Chng对应的列表示变化率，列对应的值如 +29、-22 等是一个整体，不要拆分成两个<td>"
+    "\n"
+    "## 表头识别要点\n"
+    "- ⚠️ 前两列的表头是固定的，第一列的表头为 指标 或 参数 或 Parameter，第二列的表头为 单位 或 UM，但这两列的表头通常被省略，"
+    "如果被省略，提取时必须用 <th></th> 为每一列的表头单独占位，否则表头列与数据列会错位！这是最常见的错误\n"
+    "- ⚠️ 表格顶部可能有 Date、Time、测试日期、测试时间 等表示时间的行，它们不是表头也不是元数据，而是普通数据行"
+    "### 表头行识别正确示例\n"
+    "表头行可根据报告名称参考示例进行识别：\n"
+    "#### 肺功能报告\n"
+    "表头行示例1：<tr><th></th><th></th><th>预计</th><th>实1</th><th>%(实1/预)</th><th>实2</th><th>%(实2/预)</th><th>变异率</th></tr>"
+    "#### 常规通气+舒张试验\n"
+    "表头行示例1：<tr><th></th><th></th><th>预计值</th><th>药前</th><th>前/预%</th><th>药后</th><th>后/预%</th><th>改善率</th></tr>"
+    "#### 激发试验检查报告\n"
+    "表头行示例1：<tr><th></th><th></th><th>Pred</th><th>A1</th><th>A1/Pd</th><th>NS</th><th>P1</th><th>chg%1</th><th>P2</th><th>chg%2</th><th>P3</th><th>chg%3</th></tr>"
+    "#### FeNO（呼出气一氧化氮）测定报告\n"
+    "表头行示例1：<tr><th>FeNO 参考值（＞12 岁）</th><th>FeNO 参考值（≤12）</th><th>炎症鉴别判断</th></tr>"
     "\n"
     "## 表格归属分类（table_sections）\n"
     "检查报告中的表格按语义归属分类：\n"
@@ -239,6 +262,94 @@ def _strip_fence(text: str) -> str:
     text = re.sub(r"^```(?:json|latex|tex)?\s*\n?", "", text)
     text = re.sub(r"\n?\s*```$", "", text)
     return text.strip()
+
+
+def _normalize_for_comparison(text: str) -> str:
+    """Normalize text for comparison: lowercase, fullwidth→halfwidth, remove spaces/punctuation."""
+    import unicodedata
+    text = text.lower()
+    text = unicodedata.normalize('NFKC', text)  # fullwidth → halfwidth
+    text = re.sub(r'\s+', '', text)             # remove all whitespace
+    text = re.sub(r'[^\w]', '', text)           # remove all non-word chars
+    return text
+
+
+def _build_table_row_index(tables_html: list[str]) -> list[tuple[set[str], set[str]]]:
+    """Build a per-row index of table cells for leak detection.
+
+    Returns a list of (row_cell_texts, row_cell_bigrams) tuples, one per <tr>.
+    """
+    rows = []
+    if not tables_html:
+        return rows
+
+    tr_pattern = re.compile(r'<tr[^>]*>(.*?)</tr>', re.IGNORECASE | re.DOTALL)
+    cell_pattern = re.compile(r'<t[hd][^>]*>(.*?)</t[hd]>', re.IGNORECASE | re.DOTALL)
+
+    for table_html in tables_html:
+        unescaped = html.unescape(table_html)
+        for tr_match in tr_pattern.finditer(unescaped):
+            row_cell_texts = set()
+            row_cell_bigrams = set()
+            for cell_content in cell_pattern.findall(tr_match.group(1)):
+                text = re.sub(r'<[^>]+>', '', cell_content)
+                normalized = _normalize_for_comparison(text)
+                if normalized:
+                    row_cell_texts.add(normalized)
+                    for i in range(len(normalized) - 1):
+                        row_cell_bigrams.add(normalized[i:i+2])
+            if row_cell_texts:
+                rows.append((row_cell_texts, row_cell_bigrams))
+
+    return rows
+
+
+def _is_table_leak(
+    text_line: str,
+    table_rows: list[tuple[set[str], set[str]]],
+    threshold: float = 0.5,
+    min_bigrams: int = 5,
+) -> bool:
+    """Check if a text line is likely table content that leaked through.
+
+    Matches the text line against each table row individually:
+    1. Substring match: normalized line is substring of a cell (or vice versa),
+       only for cells with length >= 4
+    2. Bigram match: character bigrams overlap ratio >= threshold with any row,
+       only if line has >= min_bigrams bigrams
+
+    Args:
+        text_line: The text line to check
+        table_rows: List of (row_cell_texts, row_cell_bigrams) per table row
+        threshold: Bigram overlap ratio threshold
+        min_bigrams: Minimum number of bigrams required for bigram matching
+
+    Returns:
+        True if the line appears to be table content
+    """
+    if not table_rows or not text_line:
+        return False
+
+    normalized_line = _normalize_for_comparison(text_line)
+    if len(normalized_line) < 2:
+        return False
+
+    line_bigrams = {normalized_line[i:i+2] for i in range(len(normalized_line) - 1)}
+
+    for row_cell_texts, row_cell_bigrams in table_rows:
+        # Level 1: Substring match (only for cells with length >= 4)
+        for cell_text in row_cell_texts:
+            if len(cell_text) >= 4:
+                if normalized_line in cell_text or cell_text in normalized_line:
+                    return True
+
+        # Level 2: Bigram match against this row
+        if len(line_bigrams) >= min_bigrams and row_cell_bigrams:
+            matches = sum(1 for bg in line_bigrams if bg in row_cell_bigrams)
+            if matches / len(line_bigrams) >= threshold:
+                return True
+
+    return False
 
 
 def _fix_tabular_colspec(latex: str, max_cols: int = 20) -> str:
@@ -1091,6 +1202,23 @@ class QwenVLParser(RAGFlowPdfParser):
                     s for s in parsed.get("table_sections", [])
                     if isinstance(s, str) and s in ("findings", "conclusion")
                 ]
+
+        # ── Post-filter: remove text lines that leaked from tables ──
+        # Even with explicit prompt instructions, VLM may still extract table content as text.
+        # Use the extracted HTML tables to identify and filter out such leaks.
+        if tables_html and text_lines:
+            table_rows = _build_table_row_index(tables_html)
+            original_count = len(text_lines)
+            text_lines = [
+                line for line in text_lines
+                if not _is_table_leak(line, table_rows, threshold=0.5, min_bigrams=5)
+            ]
+            filtered_count = original_count - len(text_lines)
+            if filtered_count > 0:
+                logging.info(
+                    f"{self._log_tag} page={page_1based} ERT post-filter: "
+                    f"removed {filtered_count} text lines that matched table content"
+                )
 
         logging.info(
             f"{self._log_tag} page={page_1based} ERT: "

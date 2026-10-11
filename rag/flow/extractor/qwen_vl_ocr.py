@@ -743,6 +743,7 @@ async def process_text(ext, ck: dict, llm_name: str):
         # each as "findings" or "conclusion" in page_table_sections.
         _ert_tables_cells: list[list[list[str]]] = []  # global table index → 2-D cell array
         _ert_page_table_sections: list[str] = []  # parallel: "findings"/"conclusion" per table
+        _ert_table_pages: list[int] = []  # parallel: page number each table belongs to
         _ert_summary_line_count: int = 0  # number of summary lines appended to text_lines
 
         _allow_ert = bool(ext._canvas.globals.get("allow_examination_report_table_text", False))
@@ -773,8 +774,11 @@ async def process_text(ext, ck: dict, llm_name: str):
             for page_idx_str, html_list in sorted(_page_table_html.items(), key=lambda x: int(x[0])):
                 if not isinstance(html_list, list):
                     continue
+                # page_idx_str is 0-based (set by qwen_vl_parser as page_1based - 1),
+                # convert to 1-based to match sorted_pages / page_img_data keys.
+                page_num = int(page_idx_str) + 1
                 # Skip pages not in this chunk
-                if int(page_idx_str) not in chunk_page_set:
+                if page_num not in chunk_page_set:
                     continue
                 page_secs = _page_table_sections.get(page_idx_str, [])
                 sec_idx = 0
@@ -782,6 +786,7 @@ async def process_text(ext, ck: dict, llm_name: str):
                     parsed = html_parse_all_tables(html_str)
                     for tbl in parsed:
                         _ert_tables_cells.append(tbl)
+                        _ert_table_pages.append(page_num)
                         if sec_idx < len(page_secs):
                             _ert_page_table_sections.append(page_secs[sec_idx])
                         else:
@@ -872,13 +877,17 @@ async def process_text(ext, ck: dict, llm_name: str):
         if _ert_tables_cells and rec_type == "ExaminationReport":
             findings_tables: list = []
             conclusion_tables: list = []
+            findings_orig_indices: list[int] = []  # track original _ert_tables_cells index
+            conclusion_orig_indices: list[int] = []
 
             for ti, td in enumerate(_ert_tables_cells):
                 section = _ert_page_table_sections[ti] if ti < len(_ert_page_table_sections) else "findings"
                 if section == "conclusion":
                     conclusion_tables.append(td)
+                    conclusion_orig_indices.append(ti)
                 else:
                     findings_tables.append(td)
+                    findings_orig_indices.append(ti)
 
             logging.info(
                 f"{TAG} ERT table classification via page_table_sections: "
@@ -890,25 +899,110 @@ async def process_text(ext, ck: dict, llm_name: str):
             extracted_data["conclusion_table_json"] = {"tables": conclusion_tables}
             extracted_json_str = json.dumps(extracted_data, ensure_ascii=False)
 
+        # ── Step 3c: ERT table row coordinate localization ──
+        # For each ERT table, use the first non-empty cell of each row as anchor text,
+        # call VLM coord model to get bbox, store as row_positions.
+        _ert_table_row_positions: list[list[list[int]]] = []  # per-table list of row positions
+        if _ert_tables_cells and rec_type == "ExaminationReport":
+            for ti, td in enumerate(_ert_tables_cells):
+                if not td:
+                    _ert_table_row_positions.append([])
+                    continue
+
+                # Extract anchor text per row (first non-empty cell)
+                row_texts = []
+                for row in td:
+                    anchor = next((c.strip() for c in row if c and c.strip()), "")
+                    row_texts.append(anchor)
+
+                # Determine page for this table
+                table_page = _ert_table_pages[ti] if ti < len(_ert_table_pages) else (sorted_pages[0] if sorted_pages else 0)
+
+                if table_page not in page_img_data or not row_texts:
+                    _ert_table_row_positions.append([[table_page, 0, 0, 0, 0]] * len(row_texts))
+                    continue
+
+                img_bytes, page_w, page_h = page_img_data[table_page]
+                coord_prompt = _build_coord_prompt(row_texts)
+                ocr_items, api_elapsed, status = await asyncio.to_thread(
+                    _call_qwen30b_coord, img_bytes, coord_prompt, TAG, endpoint_cfg, table_page
+                )
+
+                scale_x = page_w / 1000.0
+                scale_y = page_h / 1000.0
+                positions: list[list[int]] = []
+
+                if status == "ok" and ocr_items:
+                    # Direct index mapping (same order as input)
+                    if len(ocr_items) == len(row_texts):
+                        for item in ocr_items:
+                            bbox = item["bbox"]
+                            positions.append([
+                                table_page,
+                                int(bbox[0] * scale_x), int(bbox[2] * scale_x),
+                                int(bbox[1] * scale_y), int(bbox[3] * scale_y)
+                            ])
+                    else:
+                        # Counts differ — fallback to name lookup
+                        logging.warning(
+                            f"{TAG} ERT table {ti} coord count mismatch: "
+                            f"rows={len(row_texts)}, items={len(ocr_items)}, "
+                            f"fallback to name lookup"
+                        )
+                        coord_lookup = {it["text"]: it["bbox"] for it in ocr_items}
+                        for text in row_texts:
+                            bbox = coord_lookup.get(text)
+                            if not bbox and text:
+                                for k, v in coord_lookup.items():
+                                    if text in k or k in text:
+                                        bbox = v
+                                        break
+                            if bbox:
+                                positions.append([
+                                    table_page,
+                                    int(bbox[0] * scale_x), int(bbox[2] * scale_x),
+                                    int(bbox[1] * scale_y), int(bbox[3] * scale_y)
+                                ])
+                            else:
+                                positions.append([table_page, 0, 0, 0, 0])
+                else:
+                    positions = [[table_page, 0, 0, 0, 0]] * len(row_texts)
+
+                _ert_table_row_positions.append(positions)
+
+            logging.info(
+                f"{TAG} ERT table row coordinate localization done: "
+                f"{len(_ert_table_row_positions)} tables, "
+                f"total rows={sum(len(p) for p in _ert_table_row_positions)}"
+            )
+
         # Store table data as top-level chunk fields for ES persistence
         # (extracted_data serializes to ck[field_name] string, but frontend needs separate fields)
         if _ert_tables_cells and rec_type == "ExaminationReport":
-            ck["findings_table_json"] = {
-                "tables": [{"rows": td} for td in findings_tables]
-            }
-            ck["conclusion_table_json"] = {
-                "tables": [{"rows": td} for td in conclusion_tables]
-            }
+            findings_table_data = []
+            for fi, td in enumerate(findings_tables):
+                orig_idx = findings_orig_indices[fi] if fi < len(findings_orig_indices) else -1
+                row_pos = _ert_table_row_positions[orig_idx] if 0 <= orig_idx < len(_ert_table_row_positions) else []
+                findings_table_data.append({"rows": td, "row_positions": row_pos})
+
+            conclusion_table_data = []
+            for ci_idx, td in enumerate(conclusion_tables):
+                orig_idx = conclusion_orig_indices[ci_idx] if ci_idx < len(conclusion_orig_indices) else -1
+                row_pos = _ert_table_row_positions[orig_idx] if 0 <= orig_idx < len(_ert_table_row_positions) else []
+                conclusion_table_data.append({"rows": td, "row_positions": row_pos})
+
+            ck["findings_table_json"] = {"tables": findings_table_data}
+            ck["conclusion_table_json"] = {"tables": conclusion_table_data}
             print(
                 f"{TAG} Setting top-level ES fields: "
-                f"findings_table_json={len(findings_tables)} tables, "
-                f"conclusion_table_json={len(conclusion_tables)} tables",
+                f"findings_table_json={len(findings_table_data)} tables, "
+                f"conclusion_table_json={len(conclusion_table_data)} tables",
                 flush=True
             )
             logging.info(
                 f"{TAG} Setting top-level ES fields: "
-                f"findings_table_json={len(findings_tables)} tables, "
-                f"conclusion_table_json={len(conclusion_tables)} tables"
+                f"findings_table_json={len(findings_table_data)} tables, "
+                f"conclusion_table_json={len(conclusion_table_data)} tables"
             )
         else:
             ck["findings_table_json"] = {"tables": []}

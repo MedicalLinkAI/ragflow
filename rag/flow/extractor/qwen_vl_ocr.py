@@ -861,8 +861,8 @@ async def process_text(ext, ck: dict, llm_name: str):
                     extracted_data = {}
                     extracted_json_str = "{}"
 
-            if isinstance(extracted_data, list):
-                logging.warning(f"{TAG} extracted_data is list, treat as empty")
+            if not isinstance(extracted_data, dict):
+                logging.warning(f"{TAG} extracted_data is {type(extracted_data).__name__}, treat as empty")
                 extracted_data = {}
                 extracted_json_str = "{}"
 

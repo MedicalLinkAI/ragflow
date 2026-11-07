@@ -218,7 +218,7 @@ class _FakeExt:
 
     def __init__(self):
         self._canvas = types.SimpleNamespace(
-            get_tenant_id=lambda: "tenant-x", _doc_id="doc-x"
+            get_tenant_id=lambda: "tenant-x", _doc_id="doc-x", globals={}
         )
         self._param = types.SimpleNamespace(field_name="lab_result")
 
@@ -382,6 +382,56 @@ class TestProcessTextCountMismatchWarning:
         assert rows[2] == [0, 0, 0, 0, 0], f"多余行应占位 0: {rows}"
 
 
+class TestProcessTextExtractionFallback:
+    @pytest.mark.parametrize(
+        "response, expected",
+        [
+            ("**ERROR**: MAX_RETRIES_EXCEEDED - Request timed out.", {}),
+            ('"unexpected text"', {}),
+            ("null", {}),
+            ("42", {}),
+            ("false", {}),
+            ("", {}),
+            ("[]", {}),
+            ("{}", {}),
+            ('{"note_type": "other"', {"note_type": "other"}),
+            ('{"encounter_date": "2026-10-08", "note_type": "other"}',
+             {"encounter_date": "2026-10-08", "note_type": "other"}),
+        ],
+    )
+    def test_invalid_result_becomes_empty_and_continues(self, monkeypatch, caplog, response, expected):
+        """HXGU: timeout text must not survive into the sync payload or stop coordinates."""
+        monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint", lambda *args: ("http://fake/v1", "model", "key"))
+        monkeypatch.setattr(qvl, "_render_page_image", lambda *args: (b"PNGDATA", 595.0, 842.0))
+        coord_calls = []
+
+        def fake_coord(img_bytes, prompt, tag, endpoint_cfg, page_num=0):
+            coord_calls.append(page_num)
+            return [{"text": "alpha", "bbox": [10, 10, 100, 20]}], 0.1, "ok"
+
+        monkeypatch.setattr(qvl, "_call_qwen30b_coord", fake_coord)
+        ext = _FakeExt()
+        ext._param.field_name = "extracted_data_tks"
+
+        async def generate(msg):
+            return response
+
+        ext._generate_async = generate
+        ck = {
+            "doc_id": "doc-x",
+            "text": "alpha",
+            "positions": [[0, 0, 0, 0, 0]],
+            "classify_result_tks": json.dumps({"type": "MedicalOrder"}),
+        }
+        with caplog.at_level(logging.WARNING):
+            asyncio.run(qvl.process_text(ext, ck, "fake-llm"))
+
+        assert json.loads(ck["extracted_data_tks"]) == expected
+        assert coord_calls == [0]
+        assert ck["positions"][0][1] == pytest.approx(10 * 595 / 1000.0)
+        assert not any("Unexpected error" in record.message for record in caplog.records)
+
+
 class TestBuildLogTag:
     """日志 TAG 归因：多 executor 共享同一进程日志流，coord 调用日志必须带
     doc/task/case 标识，否则超时无法归属（LBZH page 21/23 误归因教训）。"""
@@ -427,6 +477,7 @@ class TestBuildLogTag:
             _doc_id=self.DOC_ID,
             task_id=self.TASK_ID,
             _doc_name=self.CASE_NAME,
+            globals={},
         )
         ext._sys_prompt_and_msg = lambda history, args: (
             [{"role": "user", "content": args.get("text", "")}], "SYS")

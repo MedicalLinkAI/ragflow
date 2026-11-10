@@ -17,6 +17,8 @@ import os
 import re
 import time
 
+from rag.flow.extractor.document_common_fields import merge_page_common_fields, table_header_text
+
 import json_repair
 import requests
 
@@ -473,6 +475,7 @@ async def process_table(ext, ck: dict, llm_name: str):
 
         # ── Per-page loop: Step B (LaTeX→JSON) ──
         all_items = []
+        page_common_fields = []
         all_item_pages = []  # 与 all_items 平行：每个 item 的提取来源页 pn
         all_row_positions = []
 
@@ -533,6 +536,7 @@ async def process_table(ext, ck: dict, llm_name: str):
                 logging.warning(f"{TAG} page={pn} JSON is not dict (type={type(page_data).__name__}), skip")
                 continue
 
+            page_common_fields.append(page_data)
             page_items = page_data.get("items", [])
             if not page_items:
                 logging.warning(f"{TAG} page={pn} no items extracted")
@@ -641,11 +645,13 @@ async def process_table(ext, ck: dict, llm_name: str):
         html_table = "<table>" + "".join(html_rows) + "</table>"
 
         # ── Save results ──
-        extracted_data = {"items": all_items}
+        extracted_data = {**merge_page_common_fields(page_common_fields), "items": all_items}
         ck["row_positions"] = all_row_positions
-        ck["positions"] = []
-        ck["content_with_weight"] = html_table
-        ck["text"] = html_table
+        headers = table_header_text(page_text_map)
+        # Headers retain page-level evidence; item coordinates remain separate.
+        ck["positions"] = [[pn + 1, 0, 0, 0, 0] for pn in sorted_pages] if headers else []
+        ck["content_with_weight"] = (headers + "\n" if headers else "") + html_table
+        ck["text"] = ck["content_with_weight"]
         ck[ext._param.field_name] = json.dumps(extracted_data, ensure_ascii=False)
 
         total_matched = sum(1 for rp in all_row_positions if rp[0] != 0)

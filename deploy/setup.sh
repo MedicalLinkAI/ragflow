@@ -33,6 +33,23 @@ log_ok()    { echo -e "${GREEN}[OK]${NC}    $*"; }
 log_warn()  { echo -e "${YELLOW}[WARN]${NC}  $*"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $*"; }
 
+# ---- python 解释器 ----------------------------------------------------------
+# Windows 上 python3 常被 Microsoft Store 的占位程序劫持（执行时报 Permission
+# denied），因此优先选择真正可执行的解释器，而不是只看 command -v。
+PYTHON_BIN=""
+
+detect_python() {
+  local candidate
+  for candidate in python3 python; do
+    command -v "$candidate" >/dev/null 2>&1 || continue
+    if "$candidate" -c "import sys" >/dev/null 2>&1; then
+      PYTHON_BIN="$(command -v "$candidate")"
+      return 0
+    fi
+  done
+  return 1
+}
+
 # ---- parse_args -------------------------------------------------------------
 ENV="dev"
 
@@ -110,6 +127,12 @@ check_prerequisites() {
     exit 1
   fi
 
+  if ! detect_python; then
+    log_error "未找到可用的 Python 解释器（python3/python）"
+    exit 1
+  fi
+  log_ok "Python 解释器: ${PYTHON_BIN}"
+
   log_ok "前置依赖检查通过"
 }
 
@@ -160,7 +183,7 @@ create_network() {
 }
 
 normalize_path() {
-  python3 - "$1" <<'PY2'
+  "$PYTHON_BIN" - "$1" <<'PY2'
 from pathlib import Path
 import sys
 
@@ -189,7 +212,9 @@ read_container_storage_binding_id() {
   mounts_json=$(docker inspect --format='{{json .Mounts}}' "$container_name" 2>/dev/null || true)
   [[ -n "$mounts_json" ]] || return 1
 
-  python3 - "$destination" "$mounts_json" <<'PY2'
+  # 容器内路径（如 /usr/share/elasticsearch/data）会被 MSYS 自动改写成 Windows
+  # 路径，导致与 docker inspect 返回的 Destination 不一致；此处关闭参数转换。
+  MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$PYTHON_BIN" - "$destination" "$mounts_json" <<'PY2'
 import json
 import sys
 from pathlib import Path
@@ -252,7 +277,7 @@ validate_host_instance_conflicts() {
       log_error "处理建议：若要接管当前实例，请先停止已有实例并确认迁移；若要并行多套部署，请同时修改 COMPOSE_PROJECT_NAME、宿主机端口和内部服务引用后再重试"
       exit 1
     fi
-  done < <(managed_container_specs)
+  done <<< "$(managed_container_specs)"
 
   log_ok "宿主机级实例冲突校验通过"
 }
@@ -264,7 +289,7 @@ ensure_state_dir() {
 read_state_field() {
   local field="$1"
 
-  python3 - "$STATE_FILE" "$field" <<'PY2'
+  "$PYTHON_BIN" - "$STATE_FILE" "$field" <<'PY2'
 import json
 import sys
 from pathlib import Path
@@ -474,7 +499,7 @@ persist_storage_binding_if_safe() {
     return 0
   fi
 
-  python3 - "$STATE_FILE" "$ENV" "$COMPOSE_PROJECT_NAME" "$STORAGE_BINDING_ID" "$FIRST_INIT" "$ES_VOLUME_NAME" "$POSTGRES_VOLUME_NAME" "$REDIS_VOLUME_NAME" "$MINIO_VOLUME_NAME" <<'PY2'
+  "$PYTHON_BIN" - "$STATE_FILE" "$ENV" "$COMPOSE_PROJECT_NAME" "$STORAGE_BINDING_ID" "$FIRST_INIT" "$ES_VOLUME_NAME" "$POSTGRES_VOLUME_NAME" "$REDIS_VOLUME_NAME" "$MINIO_VOLUME_NAME" <<'PY2'
 import json
 import sys
 from pathlib import Path

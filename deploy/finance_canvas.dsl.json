@@ -1,0 +1,261 @@
+{
+  "path": [],
+  "graph": {
+    "edges": [
+      {
+        "id": "xy-edge__Filestart-Parser:Financeend",
+        "type": "buttonEdge",
+        "source": "File",
+        "target": "Parser:Finance",
+        "sourceHandle": "start",
+        "targetHandle": "end"
+      },
+      {
+        "id": "xy-edge__Parser:Financestart-RowAwareSplitter:Financeend",
+        "type": "buttonEdge",
+        "source": "Parser:Finance",
+        "target": "RowAwareSplitter:Finance",
+        "sourceHandle": "start",
+        "targetHandle": "end"
+      },
+      {
+        "id": "xy-edge__RowAwareSplitter:Financestart-Tokenizer:Financeend",
+        "type": "buttonEdge",
+        "source": "RowAwareSplitter:Finance",
+        "target": "Tokenizer:Finance",
+        "sourceHandle": "start",
+        "targetHandle": "end"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "File",
+        "data": {
+          "name": "File",
+          "label": "File"
+        },
+        "type": "beginNode",
+        "measured": {
+          "width": 200,
+          "height": 49
+        },
+        "position": {
+          "x": 50,
+          "y": 300
+        },
+        "sourcePosition": "right",
+        "targetPosition": "left"
+      },
+      {
+        "id": "Parser:Finance",
+        "data": {
+          "name": "Parser",
+          "label": "Parser"
+        },
+        "type": "parserNode",
+        "measured": {
+          "width": 200,
+          "height": 197
+        },
+        "position": {
+          "x": 300,
+          "y": 300
+        },
+        "sourcePosition": "right",
+        "targetPosition": "left"
+      },
+      {
+        "id": "RowAwareSplitter:Finance",
+        "data": {
+          "name": "RowAwareSplitter",
+          "label": "RowAwareSplitter"
+        },
+        "type": "splitterNode",
+        "measured": {
+          "width": 200,
+          "height": 49
+        },
+        "position": {
+          "x": 675,
+          "y": 300
+        },
+        "sourcePosition": "right",
+        "targetPosition": "left"
+      },
+      {
+        "id": "Tokenizer:Finance",
+        "data": {
+          "name": "Tokenizer",
+          "label": "Tokenizer"
+        },
+        "type": "tokenizerNode",
+        "measured": {
+          "width": 200,
+          "height": 113
+        },
+        "position": {
+          "x": 1050,
+          "y": 300
+        },
+        "sourcePosition": "right",
+        "targetPosition": "left"
+      }
+    ]
+  },
+  "globals": {},
+  "history": [],
+  "messages": [],
+  "retrieval": [],
+  "variables": {},
+  "components": {
+    "File": {
+      "obj": {
+        "params": {},
+        "component_name": "File"
+      },
+      "upstream": [],
+      "downstream": [
+        "Parser:Finance"
+      ]
+    },
+    "Parser:Finance": {
+      "obj": {
+        "component_name": "Parser",
+        "params": {
+          "setups": {
+            "pdf": {
+              "parse_method": "deepdoc",
+              "lang": "Chinese",
+              "suffix": [
+                "pdf"
+              ],
+              "output_format": "json"
+            },
+            "spreadsheet": {
+              "parse_method": "deepdoc",
+              "output_format": "html",
+              "suffix": [
+                "xls",
+                "xlsx",
+                "csv"
+              ]
+            },
+            "word": {
+              "suffix": [
+                "doc",
+                "docx"
+              ],
+              "output_format": "json"
+            },
+            "text&markdown": {
+              "suffix": [
+                "md",
+                "markdown",
+                "mdx",
+                "txt"
+              ],
+              "output_format": "json"
+            },
+            "slides": {
+              "parse_method": "deepdoc",
+              "suffix": [
+                "pptx",
+                "ppt"
+              ],
+              "output_format": "json"
+            },
+            "image": {
+              "parse_method": "ocr",
+              "suffix": [
+                "jpg",
+                "jpeg",
+                "png",
+                "gif"
+              ],
+              "output_format": "text"
+            },
+            "email": {
+              "fields": [
+                "from",
+                "to",
+                "cc",
+                "bcc",
+                "date",
+                "subject",
+                "body",
+                "attachments"
+              ],
+              "suffix": [
+                "eml",
+                "msg"
+              ],
+              "output_format": "text"
+            }
+          },
+          "outputs": {
+            "html": {
+              "type": "string",
+              "value": ""
+            },
+            "json": {
+              "type": "Array<object>",
+              "value": []
+            },
+            "text": {
+              "type": "string",
+              "value": ""
+            },
+            "markdown": {
+              "type": "string",
+              "value": ""
+            }
+          }
+        }
+      },
+      "upstream": [
+        "File"
+      ],
+      "downstream": [
+        "RowAwareSplitter:Finance"
+      ]
+    },
+    "RowAwareSplitter:Finance": {
+      "obj": {
+        "component_name": "RowAwareSplitter",
+        "params": {
+          "chunk_token_size": 512,
+          "delimiters": [
+            "\n"
+          ],
+          "overlapped_percent": 0
+        }
+      },
+      "upstream": [
+        "Parser:Finance"
+      ],
+      "downstream": [
+        "Tokenizer:Finance"
+      ]
+    },
+    "Tokenizer:Finance": {
+      "obj": {
+        "component_name": "Tokenizer",
+        "params": {
+          "fields": [
+            "text"
+          ],
+          "outputs": {},
+          "search_method": [
+            "full_text",
+            "embedding"
+          ],
+          "filename_embd_weight": 0.1
+        }
+      },
+      "upstream": [
+        "RowAwareSplitter:Finance"
+      ],
+      "downstream": []
+    }
+  }
+}

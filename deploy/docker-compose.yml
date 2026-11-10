@@ -165,11 +165,18 @@ services:
     command: ["--disable-taskexecutor"]
     environment:
       <<: *ragflow-env
+      DOCFLOWAI_FIN_MODEL_BASE_URL: "${DOCFLOWAI_FIN_MODEL_BASE_URL:-}"
+      DOCFLOWAI_FIN_MODEL_API_KEY: "${DOCFLOWAI_FIN_MODEL_API_KEY:-}"
     ports:
       - "${RAGFLOW_API_HOST_PORT:-19380}:9380"
     volumes:
       - ./service_conf.yaml.template:/ragflow/conf/service_conf.yaml.template
-      # 开发模式：挂载源码目录，修改代码后 docker restart 即可生效
+      # 修补版 entrypoint（见 deploy/entrypoint.sh）：把 nginx 配置选择的 mv 改成 cp（幂等），
+      # 使 docker restart 不再崩。注意这是挂载覆盖，镜像本身未变；无此挂载的环境仍会踩原 bug，
+      # 根治需在能访问内网私服时把 docker/entrypoint.sh 的 mv→cp 改掉并重建镜像。
+      - ./entrypoint.sh:/ragflow/entrypoint.sh:ro
+      # 开发模式：挂载后端源码目录（共 11 个），修改代码后 docker restart 即可生效。
+      # 注意：web/、admin/、mcp/、bin/、pyproject.toml、uv.lock 未挂载，改动这些仍需重建镜像。
       - ../api:/ragflow/api
       - ../rag:/ragflow/rag
       - ../agent:/ragflow/agent
@@ -246,7 +253,12 @@ services:
       <<: [*ragflow-env, *worker-env]
     volumes:
       - ./service_conf.yaml.template:/ragflow/conf/service_conf.yaml.template
-      # 开发模式：挂载源码目录，修改代码后 docker restart 即可生效
+      # 修补版 entrypoint（见 deploy/entrypoint.sh）：把 nginx 配置选择的 mv 改成 cp（幂等），
+      # 使 docker restart 不再崩。注意这是挂载覆盖，镜像本身未变；无此挂载的环境仍会踩原 bug，
+      # 根治需在能访问内网私服时把 docker/entrypoint.sh 的 mv→cp 改掉并重建镜像。
+      - ./entrypoint.sh:/ragflow/entrypoint.sh:ro
+      # 开发模式：挂载后端源码目录（共 11 个），修改代码后 docker restart 即可生效。
+      # 注意：web/、admin/、mcp/、bin/、pyproject.toml、uv.lock 未挂载，改动这些仍需重建镜像。
       - ../api:/ragflow/api
       - ../rag:/ragflow/rag
       - ../agent:/ragflow/agent

@@ -414,18 +414,18 @@ class Recognizer:
 
     def __call__(self, image_list, thr=0.7, batch_size=16):
         res = []
-        images = []
-        for i in range(len(image_list)):
-            if not isinstance(image_list[i], np.ndarray):
-                images.append(np.array(image_list[i]))
-            else:
-                images.append(image_list[i])
-
-        batch_loop_cnt = math.ceil(float(len(images)) / batch_size)
+        # 逐批转换，不要整本预转换：zoomin=3 下一页 PIL 图约 13.5MB，257 页年报约
+        # 3.5GB 常驻页图；预先 np.array 全量会再复制同样一份，叠加后直接撑爆 worker
+        # （实测 257 页在 "OCR finished" 之后被 OOM 杀掉，container 重启）。按批转换
+        # 后这块峰值只与 batch_size 有关，与文档页数解耦。
+        batch_loop_cnt = math.ceil(float(len(image_list)) / batch_size)
         for i in range(batch_loop_cnt):
             start_index = i * batch_size
-            end_index = min((i + 1) * batch_size, len(images))
-            batch_image_list = images[start_index:end_index]
+            end_index = min((i + 1) * batch_size, len(image_list))
+            batch_image_list = [
+                im if isinstance(im, np.ndarray) else np.array(im)
+                for im in image_list[start_index:end_index]
+            ]
             inputs = self.preprocess(batch_image_list)
             logging.debug("preprocess")
             for ins in inputs:

@@ -1,0 +1,38 @@
+# DocFlowAI 金融场景 — DeepDoc 解析最小依赖（fin_parse.py 专用）
+#
+# 只覆盖 `RAGFlowPdfParser.parse_into_bboxes` 所需（OCR / layout / table / PDF 文本），
+# 不包含 RAGflow 的存储 / 向量库 / 服务 SDK（infinity-sdk/datrie、elasticsearch、minio、
+# redis、s3/oss、azure、google 等）。那些依赖经由 common.settings 与 rag.nlp.rag_tokenizer
+# 的顶层 import 才被拖入，fin_parse.py 已用轻量 stub 顶替（见脚本内 _install_stubs）。
+#
+# 全部为 cp312 / win_amd64 有预编译 wheel 的包，无需 Microsoft C++ Build Tools。
+# 安装：uv pip install -r scripts\fin_parse.requirements.txt --python 3.12
+
+beartype>=0.20.0,<1.0.0
+numpy
+scipy
+scikit-learn
+xgboost==2.1.4
+onnxruntime
+opencv-python-headless
+Pillow
+shapely
+pyclipper
+six
+pdfplumber
+pypdf
+huggingface_hub
+cn2an
+roman-numbers
+word2number
+chardet
+tiktoken
+strenum
+jinja2
+json-repair
+pandas
+openpyxl
+python-docx
+python-pptx
+markdown
+beautifulsoup4

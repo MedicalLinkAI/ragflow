@@ -1,5 +1,11 @@
 # RAGflow 容器化部署指南
 
+## 金融 v2 指标请求容量
+
+`DOCFLOWAI_FIN_MODEL_CONCURRENCY` 控制每个 RAGFlow API 进程同时接纳的金融 v2 单指标请求数，合法整数为 1–4，默认 1。超出容量返回 429；相同指标仍受 Redis 独占锁保护，解析入口仍保持原单任务限制。
+
+配套设置 MedicalLinkAI 的 `DOCFLOWAI_FIN_INDICATOR_CONCURRENCY`，新测试实例两端使用 3。修改后重启 API 服务；若需要回退，两端改回 1 即可，无需改动数据库、重新解析 PDF 或删除历史结果。进程部署应将变量写入该进程实际加载的环境文件。此限额按 API 进程计算，多进程或多节点部署须另设共享配额。
+
 ## 前置要求
 
 | 依赖 | 最低版本 | 验证命令 |

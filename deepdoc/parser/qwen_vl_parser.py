@@ -463,6 +463,9 @@ _MIN_TEXT_RUN = 5
 _MAX_UNIQUENESS_RATIO = 0.05
 _MIN_EMPTY_RUN = 20
 _MIN_ALT_RUN = 50  # period-2 alternation (A B A B ...) longer than this = spam
+_MIN_BLOCK_REPEATS = 5
+_MIN_BLOCK_RUN_LINES = 50
+_MAX_BLOCK_CYCLE = 64
 
 # A run of N consecutive "" elements: "","",... separated only by commas
 _EMPTY_RUN_RE = re.compile(r'""(?:\s*,\s*""){%d,}' % (_MIN_EMPTY_RUN - 1))
@@ -508,13 +511,16 @@ def _dedup_repeated_blocks(
        unique tail — medical forms legitimately repeat header fields
        (e.g. 姓名/性别/年龄 printed in two columns), so truncating to the
        prefix would destroy real content
-    2. identical-row run at any position: one line repeated >= _MIN_TEXT_RUN
+    2. multi-line block cycle at any position: an exact block of 3-64 lines
+       repeated at least five times and spanning at least 50 lines, collapsed
+       to one block while preserving the unique head and tail
+    3. identical-row run at any position: one line repeated >= _MIN_TEXT_RUN
        times in a row (e.g. a trailing "病理诊断：" spam filling the token
        budget), collapsed to a single occurrence
-    3. two-value alternation (A B A B ...) at any position: a long run of
+    4. two-value alternation (A B A B ...) at any position: a long run of
        period-2 repeats (e.g. YXLA p15 emitted "10"/"12" for 3800+ lines),
        collapsed to one occurrence of each value
-    4. degenerate uniqueness: huge output with almost no distinct lines
+    5. degenerate uniqueness: huge output with almost no distinct lines
 
     Returns (lines, rep_info); rep_info=(cycle, repeats, n) describes the
     first pattern detected, None when the input is clean. cycle=2 marks the
@@ -540,7 +546,46 @@ def _dedup_repeated_blocks(
                     k += 1
                 detected = ((cycle, n // cycle, n), lines[:cycle] + lines[k * cycle:])
                 break
-        # 2) identical-line run at any position
+        # 2) multi-line cycle at any position.  Unlike the prefix rule above,
+        #    this deliberately requires a long run so repeated table headers
+        #    or a handful of identical form rows are not treated as model spam.
+        if not detected:
+            for start in range(n):
+                max_cycle = min(
+                    _MAX_BLOCK_CYCLE,
+                    (n - start) // _MIN_BLOCK_REPEATS,
+                )
+                for cycle in range(3, max_cycle + 1):
+                    block = lines[start:start + cycle]
+                    # Leave single-line and two-value loops to their dedicated
+                    # detectors below so diagnostics keep the established
+                    # cycle=1 / cycle=2 meaning.
+                    if len(set(block)) <= 2:
+                        continue
+                    if lines[start + cycle:start + 2 * cycle] != block:
+                        continue
+                    repeats = 2
+                    while (
+                        start + (repeats + 1) * cycle <= n
+                        and lines[
+                            start + repeats * cycle:start + (repeats + 1) * cycle
+                        ] == block
+                    ):
+                        repeats += 1
+                    if (
+                        repeats >= _MIN_BLOCK_REPEATS
+                        and repeats * cycle >= _MIN_BLOCK_RUN_LINES
+                    ):
+                        detected = (
+                            (cycle, repeats, n),
+                            lines[:start]
+                            + block
+                            + lines[start + repeats * cycle:],
+                        )
+                        break
+                if detected:
+                    break
+        # 3) identical-line run at any position
         if not detected:
             i = 0
             while i < n:
@@ -551,7 +596,7 @@ def _dedup_repeated_blocks(
                     detected = ((1, j - i, n), lines[: i + 1] + lines[j:])
                     break
                 i = j
-        # 3) two-value alternation (A B A B ...) at any position: long
+        # 4) two-value alternation (A B A B ...) at any position: long
         #    period-2 runs are never legitimate medical content (a real form
         #    would need to alternate the same two values 50+ times), while
         #    chart-axis spam emits exactly this (YXLA p15: "10"/"12" x3836)
@@ -572,13 +617,15 @@ def _dedup_repeated_blocks(
                     )
                     break
                 start = end - 1
-        # 4) degenerate uniqueness ratio
+        # 5) degenerate uniqueness ratio.  Do not report a collapse unless
+        #    this conservative adjacent-dedup fallback actually changes data.
         if not detected and n >= 100 and len(set(lines)) <= _MAX_UNIQUENESS_RATIO * n:
             uniq: list[str] = []
             for t in lines:
                 if not uniq or uniq[-1] != t:
                     uniq.append(t)
-            detected = ((1, n, n), uniq)
+            if len(uniq) < n:
+                detected = ((1, n, n), uniq)
         if not detected:
             break
         if first_rep is None:

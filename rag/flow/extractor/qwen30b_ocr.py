@@ -269,6 +269,9 @@ def _dedup_latex_rows(latex: str) -> tuple:
 # 的轻量副本，避免 deepdoc 包的 beartype 重依赖导入链；修改时必须与 parser 版本保持同步）
 _MIN_TEXT_RUN = 5
 _MAX_UNIQUENESS_RATIO = 0.03
+_MIN_BLOCK_REPEATS = 5
+_MIN_BLOCK_RUN_LINES = 50
+_MAX_BLOCK_CYCLE = 64
 
 
 def _dedup_repeated_blocks(lines):
@@ -280,9 +283,12 @@ def _dedup_repeated_blocks(lines):
        unique tail — medical forms legitimately repeat header fields
        (e.g. 姓名/性别/年龄 printed in two columns), so truncating to the
        prefix would destroy real content
-    2. identical-row run at any position: one line repeated >= _MIN_TEXT_RUN
+    2. multi-line block cycle at any position: an exact block of 3-64 lines
+       repeated at least five times and spanning at least 50 lines, collapsed
+       to one block while preserving the unique head and tail
+    3. identical-row run at any position: one line repeated >= _MIN_TEXT_RUN
        times in a row, collapsed to a single occurrence
-    3. degenerate uniqueness: huge output with almost no distinct lines
+    4. degenerate uniqueness: huge output with almost no distinct lines
 
     Returns (lines, rep_info); rep_info=(cycle, repeats, n) describes the
     first pattern detected, None when the input is clean.
@@ -305,7 +311,44 @@ def _dedup_repeated_blocks(lines):
                     k += 1
                 detected = ((cycle, n // cycle, n), lines[:cycle] + lines[k * cycle:])
                 break
-        # 2) identical-line run at any position
+        # 2) multi-line cycle at any position.  Require a long run so normal
+        #    repeated form rows and double-column headers remain untouched.
+        if not detected:
+            for start in range(n):
+                max_cycle = min(
+                    _MAX_BLOCK_CYCLE,
+                    (n - start) // _MIN_BLOCK_REPEATS,
+                )
+                for cycle in range(3, max_cycle + 1):
+                    block = lines[start:start + cycle]
+                    # Let the single-line detector below retain cycle=1
+                    # diagnostics instead of reporting an artificial block.
+                    if len(set(block)) <= 2:
+                        continue
+                    if lines[start + cycle:start + 2 * cycle] != block:
+                        continue
+                    repeats = 2
+                    while (
+                        start + (repeats + 1) * cycle <= n
+                        and lines[
+                            start + repeats * cycle:start + (repeats + 1) * cycle
+                        ] == block
+                    ):
+                        repeats += 1
+                    if (
+                        repeats >= _MIN_BLOCK_REPEATS
+                        and repeats * cycle >= _MIN_BLOCK_RUN_LINES
+                    ):
+                        detected = (
+                            (cycle, repeats, n),
+                            lines[:start]
+                            + block
+                            + lines[start + repeats * cycle:],
+                        )
+                        break
+                if detected:
+                    break
+        # 3) identical-line run at any position
         if not detected:
             i = 0
             while i < n:
@@ -316,13 +359,15 @@ def _dedup_repeated_blocks(lines):
                     detected = ((1, j - i, n), lines[: i + 1] + lines[j:])
                     break
                 i = j
-        # 3) degenerate uniqueness ratio
+        # 4) degenerate uniqueness ratio.  Do not claim a collapse unless
+        #    the conservative adjacent-dedup fallback actually changes data.
         if not detected and n >= 100 and len(set(lines)) <= _MAX_UNIQUENESS_RATIO * n:
             uniq = []
             for t in lines:
                 if not uniq or uniq[-1] != t:
                     uniq.append(t)
-            detected = ((1, n, n), uniq)
+            if len(uniq) < n:
+                detected = ((1, n, n), uniq)
         if not detected:
             break
         if first_rep is None:

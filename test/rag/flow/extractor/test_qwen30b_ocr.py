@@ -365,6 +365,18 @@ class TestTextCycleDefense:
         assert out == head + ["病理诊断："] + tail
         assert rep == (1, 30, 50)
 
+    def test_mid_multiline_cycle_collapsed_tail_kept(self):
+        """页面中部的多行表单循环必须折叠，并保留前后真实内容。"""
+        head = [f"line{i}" for i in range(10)]
+        block = ["□PET", "□增强 CT", "□存在 □消失 □PD", "□Other:"]
+        tail = [f"tail{i}" for i in range(10)]
+        lines = head + block * 200 + tail
+
+        out, rep = q30b._dedup_repeated_blocks(lines)
+
+        assert rep == (4, 200, len(lines))
+        assert out == head + block + tail
+
     def test_run_below_threshold_untouched(self):
         """连续重复 <5 次不构成刷屏，原样保留。"""
         lines = [f"line{i}" for i in range(20)] + ["dup"] * 4

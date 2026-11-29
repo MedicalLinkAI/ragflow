@@ -1377,6 +1377,30 @@ class TestDedupRepeatedBlocks:
         assert rep == (2, 80, 100)
         assert out == head + ["12", "10"] + tail
 
+    def test_mid_multiline_cycle_collapsed_tail_kept(self):
+        """真实案例：页面中部的 7 行表单块循环数百次时，只保留一份。
+
+        旧实现只能折叠从页面第一行开始的多行循环。低唯一率兜底虽然
+        报告命中，却只删除相邻重复行，面对 7 行循环时输出长度完全不变。
+        """
+        head = [f"h{i}" for i in range(12)]
+        block = [
+            "□PET",
+            "□增强 CT □增强 MRI",
+            "□存在 □消失 □PD",
+            "□Scan Not Done",
+            "□Not evaluated",
+            "□Other:",
+            "检查方式：",
+        ]
+        tail = [f"t{i}" for i in range(9)]
+        lines = head + block * 360 + tail
+
+        out, rep = _dedup_repeated_blocks(lines)
+
+        assert rep == (7, 360, len(lines))
+        assert out == head + block + tail
+
     def test_short_alternation_untouched(self):
         """短交替段（如 20 行男女交替）是真实内容，不得折叠。"""
         lines = [f"h{i}" for i in range(30)] + ["男", "女"] * 10

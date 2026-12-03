@@ -24,7 +24,6 @@ import xxhash
 from quart import request, send_file
 from peewee import OperationalError
 from pydantic import BaseModel, Field, validator
-from quart import request, send_file
 
 from api.constants import FILE_NAME_LEN_LIMIT
 from api.db import FileType
@@ -45,18 +44,12 @@ from common.constants import FileSource, LLMType, ParserType, RetCode, TaskStatu
 from common.metadata_utils import convert_conditions, meta_filter
 from common.misc_utils import thread_pool_exec
 from common.string_utils import remove_redundant_spaces
-from api.db.services.task_service import TaskService, queue_tasks, queue_dataflow, cancel_all_task_of
-from common.metadata_utils import meta_filter, convert_conditions
+from api.db.services.task_service import queue_dataflow
 from common.misc_utils import get_uuid
-from api.utils.api_utils import check_duplicate_ids, construct_json_result, get_error_data_result, get_parser_config, get_result, server_error_response, token_required, \
-    get_request_json
 from rag.app.qa import beAdoc, rmPrefix
 from rag.app.tag import label_question
 from rag.nlp import rag_tokenizer, search
 from rag.prompts.generator import cross_languages, keyword_extraction
-from common.string_utils import remove_redundant_spaces
-from common.constants import RetCode, LLMType, ParserType, TaskStatus, FileSource
-from common import settings
 from api.utils.langfuse_trace import langfuse_span
 
 MAXIMUM_OF_UPLOADING_FILES = 256
@@ -114,6 +107,10 @@ async def upload(dataset_id, tenant_id):
         name: parent_path
         type: string
         description: Optional nested path under the parent folder. Uses '/' separators.
+      - in: formData
+        name: isolate_storage
+        type: boolean
+        description: Preserve the original name and store new documents under per-document keys when parent_path is omitted.
     responses:
       200:
         description: Successfully uploaded documents.
@@ -174,7 +171,13 @@ async def upload(dataset_id, tenant_id):
     e, kb = KnowledgebaseService.get_by_id(dataset_id)
     if not e:
         return server_error_response(LookupError(f"Can't find the dataset with ID {dataset_id}!"))
-    err, files = FileService.upload_document(kb, file_objs, tenant_id, parent_path=form.get("parent_path"))
+    err, files = FileService.upload_document(
+        kb,
+        file_objs,
+        tenant_id,
+        parent_path=form.get("parent_path"),
+        isolate_storage=form.get("isolate_storage") == "true",
+    )
     if err:
         return get_result(message="\n".join(err), code=RetCode.SERVER_ERROR)
     # rename key's name
@@ -898,8 +901,7 @@ async def parse(tenant_id, dataset_id):
         doc["tenant_id"] = tenant_id
         if doc.get("pipeline_id", ""):
             allow_ert = req.get("allow_examination_report_table_text", False)
-            queue_dataflow(tenant_id, flow_id=doc["pipeline_id"], task_id=get_uuid(), doc_id=doc["id"],
-                           allow_examination_report_table_text=allow_ert)
+            queue_dataflow(tenant_id, flow_id=doc["pipeline_id"], task_id=get_uuid(), doc_id=doc["id"], allow_examination_report_table_text=allow_ert)
         else:
             bucket, name = File2DocumentService.get_storage_address(doc_id=doc["id"])
             queue_tasks(doc, bucket, name, 0)
@@ -1118,7 +1120,7 @@ async def list_chunks(tenant_id, dataset_id, document_id):
     res = {"total": 0, "chunks": [], "doc": renamed_doc}
     if req.get("id"):
         chunk = settings.docStoreConn.get(req.get("id"), search.index_name(tenant_id), [dataset_id])
-        if not chunk:
+        if not chunk or chunk.get("doc_id", chunk.get("document_id")) != doc_id:
             return get_result(message=f"Chunk not found: {dataset_id}/{req.get('id')}", code=RetCode.NOT_FOUND)
         # 保存 extracted_data_tks（MedLinkAI 需要此字段，在下方 _tks 清理前取出）
         _extracted_data_tks = chunk.get("extracted_data_tks", "")

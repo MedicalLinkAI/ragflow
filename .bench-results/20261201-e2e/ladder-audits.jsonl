@@ -1,0 +1,11 @@
+{"wave":"burst-02-114","verdict":"pass","docs":2,"pages":114,"elapsed_seconds":722.0984709999757,"sync_documents":2,"covered_documents":2,"ocr_post_classification_peak":26}
+{"wave":"burst-04-180-r1","verdict":"pass","docs":4,"pages":180,"elapsed_seconds":817.2860413000453,"sync_documents":4,"covered_documents":2,"ocr_post_classification_peak":26}
+{"wave":"burst-04-180-r1","verdict":"pass","docs":4,"pages":180,"elapsed_seconds":817.2860413000453,"sync_documents":4,"covered_documents":4,"ocr_post_classification_peak":52}
+{"wave":"burst-08-269-r1","verdict":"pass","docs":8,"pages":269,"elapsed_seconds":982.9005283999722,"sync_documents":8,"covered_documents":8,"ocr_post_classification_peak":104}
+{"wave":"burst-12-377","verdict":"fail","docs":12,"pages":377,"elapsed_seconds":2268.2075467999675,"sync_documents":12,"covered_documents":10,"ocr_post_classification_peak":142}
+{"wave":"refine-10-331","verdict":"fail","docs":10,"pages":331,"elapsed_seconds":2139.158389100048,"sync_documents":10,"covered_documents":10,"ocr_post_classification_peak":119}
+{"wave":"refine-09-292","verdict":"pass","docs":9,"pages":292,"elapsed_seconds":1125.1108919999679,"sync_documents":9,"covered_documents":9,"ocr_post_classification_peak":117}
+{"wave": "repeat-09-292-r2", "verdict": "pass", "docs": 9, "pages": 292, "elapsed_seconds": 1268.0637932999998, "sync_documents": 9, "covered_documents": 9, "explicit_skips": 0, "ocr_post_classification_peak": 117, "strict_pass": true}
+{"wave": "repeat-10-331-r2", "verdict": "fail", "docs": 10, "pages": 331, "elapsed_seconds": 1875.3308887000003, "sync_documents": 10, "covered_documents": 10, "explicit_skips": 0, "ocr_post_classification_peak": 130, "strict_pass": false}
+{"wave": "repeat-09-292-r3", "verdict": "pass", "docs": 9, "pages": 292, "elapsed_seconds": 1172.2832352000005, "sync_documents": 9, "covered_documents": 9, "explicit_skips": 0, "ocr_post_classification_peak": 117, "strict_pass": true}
+{"wave": "repeat-10-331-r3", "verdict": "fail", "docs": 10, "pages": 331, "elapsed_seconds": 1972.6620635000018, "sync_documents": 10, "covered_documents": 10, "explicit_skips": 0, "ocr_post_classification_peak": 129, "strict_pass": false}

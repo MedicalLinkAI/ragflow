@@ -1,0 +1,467 @@
+{
+  "documents": 10,
+  "pages": 331,
+  "sample_count": 10,
+  "samples": [
+    "D06",
+    "D12",
+    "D20",
+    "D14",
+    "D08",
+    "D02",
+    "D10",
+    "D16",
+    "D05",
+    "D09"
+  ],
+  "seed": 42,
+  "inventory": [
+    {
+      "sample": "D01",
+      "pages": 13,
+      "sha256": "2363e9acc51e364881afe0c158533c9541e550e064cb61c8023c32da9f287080"
+    },
+    {
+      "sample": "D02",
+      "pages": 21,
+      "sha256": "17bd6f6f2b5078dcd18b6143c7f127f925fa9509a1eaf3f48c6c44b4585b4d50"
+    },
+    {
+      "sample": "D03",
+      "pages": 30,
+      "sha256": "946336dc80f5c5b931d3c53f8d189e3ec3affd1bdbcd67067ca1ddf6874e58b0"
+    },
+    {
+      "sample": "D04",
+      "pages": 45,
+      "sha256": "0edc0c1118398739ec563a5a37e4b94a670bf278e8fac75bfff22a63864ef983"
+    },
+    {
+      "sample": "D05",
+      "pages": 23,
+      "sha256": "711b51d62a19393b854a5759e328ae710fad112fed0a66cf44fc112b0b8a1a94"
+    },
+    {
+      "sample": "D06",
+      "pages": 96,
+      "sha256": "63dd04fa2efc6f9f53c17a57ea19d234311ea40f00c5460289fce8696ab0e2fc"
+    },
+    {
+      "sample": "D07",
+      "pages": 29,
+      "sha256": "7aaca2b76e152b4f8ad168217cf419a8cbce2166cc63c43b8c973ad5d28d56c1"
+    },
+    {
+      "sample": "D08",
+      "pages": 17,
+      "sha256": "bf6963a451321fea71692f796c27a31b39ad9e8bd1100cbb02edd5aa192c00bf"
+    },
+    {
+      "sample": "D09",
+      "pages": 39,
+      "sha256": "41a76349a517c8251268d89fdc9cfff8b988b6751ae18399c9dfc279262fa897"
+    },
+    {
+      "sample": "D10",
+      "pages": 34,
+      "sha256": "2f2613ee0949711ce420baf93bf175ccc54148319cd83ea3f3357566578058f2"
+    },
+    {
+      "sample": "D11",
+      "pages": 28,
+      "sha256": "7cdc1042236d5fe327f77e4e64893a2a4b5ac00d74dd664ab4611d2ae056cdce"
+    },
+    {
+      "sample": "D12",
+      "pages": 18,
+      "sha256": "5f341d5cefa7ab578d358eed9e1a66af0f89b68ba1343b7f62d440fa4e9e93a7"
+    },
+    {
+      "sample": "D13",
+      "pages": 54,
+      "sha256": "a38e20d363df86fa31c4e4f148d77e23c5c09dafc14446783e36b0ce5370eb6f"
+    },
+    {
+      "sample": "D14",
+      "pages": 43,
+      "sha256": "6518fe4336afac4b4647f7cf50ca62c97693c35bf9df7aefad6ac61a0e806818"
+    },
+    {
+      "sample": "D15",
+      "pages": 70,
+      "sha256": "41d30f9b0c529b8465559e9c7c3b89c45cac17a2bb5be3c345c2cc9bde1644ca"
+    },
+    {
+      "sample": "D16",
+      "pages": 17,
+      "sha256": "74fa4affbc2d14a6f8b192242ee709556db474f7eb424833b035dc8cf90ccef2"
+    },
+    {
+      "sample": "D17",
+      "pages": 18,
+      "sha256": "cb1dceef8600dab8e1a264ae54749f31984534508c5d5829f4e623297ff0ec0a"
+    },
+    {
+      "sample": "D18",
+      "pages": 21,
+      "sha256": "d7720fad6f7ac4aa4c7d3a02a384c727df34e210a7bbf3aad7601aced9e68b85"
+    },
+    {
+      "sample": "D19",
+      "pages": 18,
+      "sha256": "955ffe5b9f85967d72e16eb43e39275d425155e72519b60152dc281e1a4c968b"
+    },
+    {
+      "sample": "D20",
+      "pages": 23,
+      "sha256": "4ccb6c142b5503dc7bfc0fb1273d1197d8dee6084363795ef0d5b0b01cf17924"
+    }
+  ],
+  "verdict": "fail",
+  "submit_span_seconds": 0.0004841000190936029,
+  "drained": true,
+  "on_time_docs": 9,
+  "on_time_pages": 292,
+  "ready_latency_p50_seconds": 983.3174717999646,
+  "ready_latency_p95_seconds": 2139.158389100048,
+  "ready_latency_max_seconds": 2139.158389100048,
+  "observation_makespan_seconds": 2139.158421,
+  "on_time_pages_per_minute_over_wave": 8.190136750979791,
+  "run_id": "ad6c24f6a61c",
+  "dataset_id": "fb850778372011f195bd2a5fbb884e34",
+  "sla_seconds": 1500,
+  "model_sample_peaks": {
+    "vl": {
+      "samples": 359,
+      "num_requests_running": 104.0,
+      "num_requests_waiting": 13.0,
+      "kv_cache_usage_perc": 0.4410450565817129
+    },
+    "split-a": {
+      "samples": 359,
+      "num_requests_running": 8.0,
+      "num_requests_waiting": 3.0,
+      "kv_cache_usage_perc": 0.16696481812760877
+    },
+    "split-b": {
+      "samples": 359,
+      "num_requests_running": 8.0,
+      "num_requests_waiting": 4.0,
+      "kv_cache_usage_perc": 0.20512820512820518
+    }
+  },
+  "model_idle_on_exit": {
+    "vl": true,
+    "split-a": false,
+    "split-b": true
+  },
+  "results": [
+    {
+      "doc_id": "c7ee90c4b27111f199a37bd2186e5772",
+      "sample": "D20",
+      "pages": 23,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 1,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.4903978999936953,
+      "chunk_count": 17,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 493.5037,
+      "last_poll_error": "ConnectionError",
+      "clinical_counts": {
+        "OutpatientRecord": 7,
+        "AdmissionRecord": 0,
+        "DischargeRecord": 0,
+        "MedicationRecord": 2,
+        "PrescriptionRecord": 6,
+        "ExaminationReport": 0,
+        "LabReport": 2,
+        "ProgressNote": 0,
+        "MedicalOrder": 0
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 497.33244399999967,
+      "last_incomplete_seconds_lower_bound": 491.0177630999824,
+      "observed_seconds": 497.33247169997776
+    },
+    {
+      "doc_id": "4d8de3ccdf1511f1b0da519ec896a532",
+      "sample": "D16",
+      "pages": 17,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 0,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.4922967999591492,
+      "chunk_count": 13,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 685.0077,
+      "clinical_counts": {
+        "OutpatientRecord": 0,
+        "AdmissionRecord": 1,
+        "DischargeRecord": 0,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 3,
+        "LabReport": 6,
+        "ProgressNote": 1,
+        "MedicalOrder": 0
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 690.6372494999669,
+      "last_incomplete_seconds_lower_bound": 684.9915345999761,
+      "observed_seconds": 690.6374760000035
+    },
+    {
+      "doc_id": "6a900146ed8211f1899647f63d267486",
+      "sample": "D02",
+      "pages": 21,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 2,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.4919900999520905,
+      "chunk_count": 21,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 745.93866,
+      "last_poll_error": "ConnectionError",
+      "clinical_counts": {
+        "OutpatientRecord": 0,
+        "AdmissionRecord": 0,
+        "DischargeRecord": 1,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 8,
+        "LabReport": 5,
+        "ProgressNote": 1,
+        "MedicalOrder": 6
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 747.1086007999838,
+      "last_incomplete_seconds_lower_bound": 741.3772120999638,
+      "observed_seconds": 747.1086307999794
+    },
+    {
+      "doc_id": "3d0bb3f8e3f211f192bec7bb49116a4f",
+      "sample": "D05",
+      "pages": 23,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 1,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.4916677000001073,
+      "chunk_count": 19,
+      "server_process_begin_at": "2026-12-01T21:40:09",
+      "server_process_duration": 763.60126,
+      "last_poll_error": "ConnectionError",
+      "clinical_counts": {
+        "OutpatientRecord": 6,
+        "AdmissionRecord": 0,
+        "DischargeRecord": 0,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 9,
+        "LabReport": 4,
+        "ProgressNote": 0,
+        "MedicalOrder": 0
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 766.9427017000271,
+      "last_incomplete_seconds_lower_bound": 761.2983279000036,
+      "observed_seconds": 766.9427318000235
+    },
+    {
+      "doc_id": "fc32d7cce3c311f192bec7bb49116a4f",
+      "sample": "D08",
+      "pages": 17,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 2,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.4933249999885447,
+      "chunk_count": 16,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 978.06506,
+      "last_poll_error": "ConnectionError",
+      "clinical_counts": {
+        "OutpatientRecord": 1,
+        "AdmissionRecord": 0,
+        "DischargeRecord": 0,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 8,
+        "LabReport": 7,
+        "ProgressNote": 0,
+        "MedicalOrder": 0
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 983.3174717999646,
+      "last_incomplete_seconds_lower_bound": 977.7731703000027,
+      "observed_seconds": 983.3174953999696
+    },
+    {
+      "doc_id": "9e2db092cecf11f1964597db3dc43626",
+      "sample": "D14",
+      "pages": 43,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 0,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.4929774000192992,
+      "chunk_count": 27,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 999.15216,
+      "clinical_counts": {
+        "OutpatientRecord": 1,
+        "AdmissionRecord": 1,
+        "DischargeRecord": 0,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 13,
+        "LabReport": 12,
+        "ProgressNote": 0,
+        "MedicalOrder": 0
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 1004.5216574000078,
+      "last_incomplete_seconds_lower_bound": 998.6426922000246,
+      "observed_seconds": 1004.5218631000025
+    },
+    {
+      "doc_id": "a4015a3ced8311f1899647f63d267486",
+      "sample": "D10",
+      "pages": 34,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 0,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.492658500035759,
+      "chunk_count": 19,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 1025.5103,
+      "clinical_counts": {
+        "OutpatientRecord": 1,
+        "AdmissionRecord": 1,
+        "DischargeRecord": 1,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 9,
+        "LabReport": 3,
+        "ProgressNote": 4,
+        "MedicalOrder": 0
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 1030.3155714000459,
+      "last_incomplete_seconds_lower_bound": 1024.5446499999962,
+      "observed_seconds": 1030.3157554999925
+    },
+    {
+      "doc_id": "613e4f8aed8211f1899647f63d267486",
+      "sample": "D12",
+      "pages": 18,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 3,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.4912609999882989,
+      "chunk_count": 18,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 1132.9127,
+      "last_poll_error": "ConnectionError",
+      "clinical_counts": {
+        "OutpatientRecord": 2,
+        "AdmissionRecord": 0,
+        "DischargeRecord": 0,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 7,
+        "LabReport": 7,
+        "ProgressNote": 0,
+        "MedicalOrder": 2
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 1134.9680859000073,
+      "last_incomplete_seconds_lower_bound": 1129.2981180999777,
+      "observed_seconds": 1134.9681061999872
+    },
+    {
+      "doc_id": "5a18ea08de4111f1b0da519ec896a532",
+      "sample": "D06",
+      "pages": 96,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 5,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 1.4575064000091515,
+      "chunk_count": 27,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 1179.9471,
+      "last_poll_error": "ConnectionError",
+      "clinical_counts": {
+        "OutpatientRecord": 8,
+        "AdmissionRecord": 0,
+        "DischargeRecord": 0,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 0,
+        "LabReport": 0,
+        "ProgressNote": 19,
+        "MedicalOrder": 0
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 1181.9150433000177,
+      "last_incomplete_seconds_lower_bound": 1176.1243703000364,
+      "observed_seconds": 1181.915073400014
+    },
+    {
+      "doc_id": "dfcc31ccdf1411f1b0da519ec896a532",
+      "sample": "D09",
+      "pages": 39,
+      "sent_at": "2026-12-01T13:40:07.909+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 5,
+      "last_run": "DONE",
+      "mode": "reparse",
+      "ack_seconds": 0.4409429000224918,
+      "chunk_count": 13,
+      "server_process_begin_at": "2026-12-01T21:40:08",
+      "server_process_duration": 2134.0237,
+      "last_poll_error": "ConnectionError",
+      "clinical_counts": {
+        "OutpatientRecord": 0,
+        "AdmissionRecord": 1,
+        "DischargeRecord": 0,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 5,
+        "LabReport": 4,
+        "ProgressNote": 2,
+        "MedicalOrder": 0
+      },
+      "outcome": "late",
+      "observed_ready_seconds": 2139.158389100048,
+      "last_incomplete_seconds_lower_bound": 2133.4689035000047,
+      "observed_seconds": 2139.158421
+    }
+  ]
+}

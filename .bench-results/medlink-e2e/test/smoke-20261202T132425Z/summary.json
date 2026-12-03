@@ -1,0 +1,35 @@
+{
+  "dataset_id": "fb850778372011f195bd2a5fbb884e34",
+  "sample": "D01",
+  "pages": 13,
+  "document": {
+    "doc_id": "120e9182df3a11f1b0da519ec896a532",
+    "sample": "D01",
+    "pages": 13,
+    "sent_at": "2026-12-02T13:24:58.021+00:00",
+    "patient_verified": true,
+    "terminal": true,
+    "poll_errors": 0,
+    "last_run": "DONE",
+    "mode": "reparse",
+    "ack_seconds": 0.39531170000554994,
+    "chunk_count": 4,
+    "server_process_begin_at": "2026-12-02T21:24:58",
+    "server_process_duration": 641.0137,
+    "clinical_counts": {
+      "OutpatientRecord": 0,
+      "AdmissionRecord": 1,
+      "DischargeRecord": 1,
+      "MedicationRecord": 0,
+      "PrescriptionRecord": 0,
+      "ExaminationReport": 0,
+      "LabReport": 0,
+      "ProgressNote": 0,
+      "MedicalOrder": 2
+    },
+    "outcome": "pass",
+    "observed_ready_seconds": 644.953173300004,
+    "last_incomplete_seconds_lower_bound": 639.0749931000028,
+    "observed_seconds": 644.9532911999995
+  }
+}

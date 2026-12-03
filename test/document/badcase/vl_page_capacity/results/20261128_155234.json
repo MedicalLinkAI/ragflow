@@ -1,0 +1,35 @@
+{
+  "config": {
+    "run": true,
+    "pdf_dir": "D:\\projects\\zxwl\\ragflow\\test\\document\\badcase\\docs",
+    "base_url": "http://127.0.0.1:8090",
+    "model": "Qwen/Qwen3-VL-30B-A3B-Instruct-FP8",
+    "levels": [
+      64,
+      96,
+      104,
+      128,
+      160,
+      192,
+      224,
+      256
+    ],
+    "seed": 42,
+    "fill_seconds": 30,
+    "measure_seconds": 180,
+    "metrics_interval": 2,
+    "request_timeout": 300,
+    "min_completed": 20,
+    "max_p95": null,
+    "max_failure_pct": null,
+    "output": null,
+    "ssh_target": "root@10.16.3.16",
+    "ssh_identity": "C:\\Users\\Hikaru\\.ssh\\id_ed25519"
+  },
+  "unique_pages": 497,
+  "rounds": [],
+  "stop_reason": "ssh_failed",
+  "estimate": {
+    "reason": "有效观测不足，无法估算"
+  }
+}

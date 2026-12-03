@@ -1,0 +1,4289 @@
+{
+  "config": {
+    "run": true,
+    "pdf_dir": "D:\\projects\\zxwl\\ragflow\\test\\document\\badcase\\docs",
+    "base_url": "http://10.16.3.16:8090",
+    "model": "Qwen/Qwen3-VL-30B-A3B-Instruct-FP8",
+    "levels": [
+      8,
+      16,
+      32,
+      64,
+      96,
+      104,
+      128,
+      160,
+      192,
+      224,
+      256
+    ],
+    "seed": 42,
+    "fill_seconds": 30,
+    "measure_seconds": 180,
+    "metrics_interval": 2,
+    "request_timeout": 300,
+    "min_completed": 20,
+    "max_p95": null,
+    "max_failure_pct": null,
+    "output": null
+  },
+  "unique_pages": 497,
+  "rounds": [
+    {
+      "level": 8,
+      "stop_reason": null,
+      "measurement_seconds": 180.0,
+      "measured_pages": 73,
+      "measured_success_pages": 73,
+      "pages_per_minute": 24.33,
+      "latency_samples": 69,
+      "p50_page_seconds": 15.09,
+      "p95_page_seconds": 27.38,
+      "whole_round_pages": 91,
+      "whole_round_failure_pct": 4.4,
+      "page_status_counts": {
+        "ok": 87,
+        "truncated": 4
+      },
+      "running_peak": 8.0,
+      "waiting_peak": 1.0,
+      "kv_cache_peak": 0.04887045362805009,
+      "preemptions_delta": 0,
+      "metrics": [
+        {
+          "second": 0.56,
+          "running": 0.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0,
+          "preemptions": 0.0
+        },
+        {
+          "second": 3.05,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.00744679370293555,
+          "preemptions": 0.0
+        },
+        {
+          "second": 5.56,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.026056818339991406,
+          "preemptions": 0.0
+        },
+        {
+          "second": 8.11,
+          "running": 0.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0,
+          "preemptions": 0.0
+        },
+        {
+          "second": 10.61,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.021853207688988463,
+          "preemptions": 0.0
+        },
+        {
+          "second": 13.09,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.030190832788163036,
+          "preemptions": 0.0
+        },
+        {
+          "second": 15.64,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03197249558064108,
+          "preemptions": 0.0
+        },
+        {
+          "second": 18.14,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.025165986943752383,
+          "preemptions": 0.0
+        },
+        {
+          "second": 20.64,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02502679453808998,
+          "preemptions": 0.0
+        },
+        {
+          "second": 23.19,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.033002519382542506,
+          "preemptions": 0.0
+        },
+        {
+          "second": 25.73,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.016034965132302403,
+          "preemptions": 0.0
+        },
+        {
+          "second": 28.23,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.01996019097198054,
+          "preemptions": 0.0
+        },
+        {
+          "second": 30.73,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02615425302395502,
+          "preemptions": 0.0
+        },
+        {
+          "second": 33.27,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.026627507203206946,
+          "preemptions": 0.0
+        },
+        {
+          "second": 35.8,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02296674693428724,
+          "preemptions": 0.0
+        },
+        {
+          "second": 38.31,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.022785796806926162,
+          "preemptions": 0.0
+        },
+        {
+          "second": 40.83,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02338432415127434,
+          "preemptions": 0.0
+        },
+        {
+          "second": 43.34,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02796375429756548,
+          "preemptions": 0.0
+        },
+        {
+          "second": 46.7,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.024539621118271793,
+          "preemptions": 0.0
+        },
+        {
+          "second": 49.97,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.019751402363487047,
+          "preemptions": 0.0
+        },
+        {
+          "second": 53.53,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.01507453753323218,
+          "preemptions": 0.0
+        },
+        {
+          "second": 56.69,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.015269406901159521,
+          "preemptions": 0.0
+        },
+        {
+          "second": 59.23,
+          "running": 7.0,
+          "waiting": 1.0,
+          "kv_cache": 0.031012067981570968,
+          "preemptions": 0.0
+        },
+        {
+          "second": 62.66,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.016062803613434817,
+          "preemptions": 0.0
+        },
+        {
+          "second": 65.19,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03152707988252157,
+          "preemptions": 0.0
+        },
+        {
+          "second": 68.19,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.024929359854126365,
+          "preemptions": 0.0
+        },
+        {
+          "second": 70.92,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.033378338877830815,
+          "preemptions": 0.0
+        },
+        {
+          "second": 73.44,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03767938421279737,
+          "preemptions": 0.0
+        },
+        {
+          "second": 75.97,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02971757860891111,
+          "preemptions": 0.0
+        },
+        {
+          "second": 78.77,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.021477388193700153,
+          "preemptions": 0.0
+        },
+        {
+          "second": 81.28,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.025667079604136833,
+          "preemptions": 0.0
+        },
+        {
+          "second": 83.8,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0341438971089737,
+          "preemptions": 0.0
+        },
+        {
+          "second": 86.34,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02646047631641213,
+          "preemptions": 0.0
+        },
+        {
+          "second": 88.86,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03447795888256333,
+          "preemptions": 0.0
+        },
+        {
+          "second": 91.44,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0318611416561112,
+          "preemptions": 0.0
+        },
+        {
+          "second": 93.95,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.024163801622983483,
+          "preemptions": 0.0
+        },
+        {
+          "second": 96.48,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.023690547443731447,
+          "preemptions": 0.0
+        },
+        {
+          "second": 99.0,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03340617735896334,
+          "preemptions": 0.0
+        },
+        {
+          "second": 101.52,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0302743482315605,
+          "preemptions": 0.0
+        },
+        {
+          "second": 104.05,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.026947649736230428,
+          "preemptions": 0.0
+        },
+        {
+          "second": 106.58,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02321729326447952,
+          "preemptions": 0.0
+        },
+        {
+          "second": 109.11,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.019222471221970183,
+          "preemptions": 0.0
+        },
+        {
+          "second": 111.64,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02338432415127434,
+          "preemptions": 0.0
+        },
+        {
+          "second": 114.2,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.019125036538006457,
+          "preemptions": 0.0
+        },
+        {
+          "second": 116.73,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02646047631641213,
+          "preemptions": 0.0
+        },
+        {
+          "second": 119.25,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04203610651002876,
+          "preemptions": 0.0
+        },
+        {
+          "second": 121.75,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.027615773283409695,
+          "preemptions": 0.0
+        },
+        {
+          "second": 124.3,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.042759907019472965,
+          "preemptions": 0.0
+        },
+        {
+          "second": 126.88,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.027309549990952475,
+          "preemptions": 0.0
+        },
+        {
+          "second": 129.41,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03552190192503102,
+          "preemptions": 0.0
+        },
+        {
+          "second": 131.92,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.035758529014656926,
+          "preemptions": 0.0
+        },
+        {
+          "second": 134.41,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04479211614214329,
+          "preemptions": 0.0
+        },
+        {
+          "second": 136.91,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.029856771014573402,
+          "preemptions": 0.0
+        },
+        {
+          "second": 139.47,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02615425302395502,
+          "preemptions": 0.0
+        },
+        {
+          "second": 142.06,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03748451484487003,
+          "preemptions": 0.0
+        },
+        {
+          "second": 144.58,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03297468090140998,
+          "preemptions": 0.0
+        },
+        {
+          "second": 147.09,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.022061996297481956,
+          "preemptions": 0.0
+        },
+        {
+          "second": 149.58,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.029940286457970866,
+          "preemptions": 0.0
+        },
+        {
+          "second": 152.09,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.034742424453321874,
+          "preemptions": 0.0
+        },
+        {
+          "second": 154.62,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03605083306654788,
+          "preemptions": 0.0
+        },
+        {
+          "second": 157.66,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03316955026933732,
+          "preemptions": 0.0
+        },
+        {
+          "second": 160.75,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.028256058349456437,
+          "preemptions": 0.0
+        },
+        {
+          "second": 164.48,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.024414347953175652,
+          "preemptions": 0.0
+        },
+        {
+          "second": 167.14,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.036370975599571254,
+          "preemptions": 0.0
+        },
+        {
+          "second": 169.7,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04139582144398202,
+          "preemptions": 0.0
+        },
+        {
+          "second": 172.27,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03841710396280784,
+          "preemptions": 0.0
+        },
+        {
+          "second": 174.75,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.042453683727015856,
+          "preemptions": 0.0
+        },
+        {
+          "second": 177.3,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03948888548640783,
+          "preemptions": 0.0
+        },
+        {
+          "second": 179.83,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04779867210444999,
+          "preemptions": 0.0
+        },
+        {
+          "second": 182.31,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.047756914382751314,
+          "preemptions": 0.0
+        },
+        {
+          "second": 184.86,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04887045362805009,
+          "preemptions": 0.0
+        },
+        {
+          "second": 187.38,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04880085742521889,
+          "preemptions": 0.0
+        },
+        {
+          "second": 189.91,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04522361259969654,
+          "preemptions": 0.0
+        },
+        {
+          "second": 192.39,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03166627228818397,
+          "preemptions": 0.0
+        },
+        {
+          "second": 194.92,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03226479963253204,
+          "preemptions": 0.0
+        },
+        {
+          "second": 197.44,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04026836295811698,
+          "preemptions": 0.0
+        },
+        {
+          "second": 199.95,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0452375318402628,
+          "preemptions": 0.0
+        },
+        {
+          "second": 202.47,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04203610651002876,
+          "preemptions": 0.0
+        },
+        {
+          "second": 204.98,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04224489511852236,
+          "preemptions": 0.0
+        },
+        {
+          "second": 207.48,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04671297134028363,
+          "preemptions": 0.0
+        },
+        {
+          "second": 210.0,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.048271926283701916,
+          "preemptions": 0.0
+        },
+        {
+          "second": 212.5,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04149325612794563,
+          "preemptions": 0.0
+        },
+        {
+          "second": 215.02,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.046211878679899177,
+          "preemptions": 0.0
+        },
+        {
+          "second": 217.55,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03886251966092735,
+          "preemptions": 0.0
+        },
+        {
+          "second": 220.06,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03986470498169625,
+          "preemptions": 0.0
+        },
+        {
+          "second": 222.59,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04083905182133263,
+          "preemptions": 0.0
+        },
+        {
+          "second": 225.09,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.041813398660969,
+          "preemptions": 0.0
+        },
+        {
+          "second": 227.59,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04278774550060549,
+          "preemptions": 0.0
+        },
+        {
+          "second": 230.09,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04373425385910945,
+          "preemptions": 0.0
+        },
+        {
+          "second": 232.61,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04468076221761341,
+          "preemptions": 0.0
+        },
+        {
+          "second": 235.11,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04565510905724979,
+          "preemptions": 0.0
+        },
+        {
+          "second": 237.61,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04661553665632001,
+          "preemptions": 0.0
+        },
+        {
+          "second": 240.11,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04153501384964431,
+          "preemptions": 0.0
+        },
+        {
+          "second": 242.62,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04248152220814827,
+          "preemptions": 0.0
+        },
+        {
+          "second": 245.14,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04337235360438729,
+          "preemptions": 0.0
+        },
+        {
+          "second": 247.62,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04427710424119258,
+          "preemptions": 0.0
+        },
+        {
+          "second": 250.19,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.045209693359130276,
+          "preemptions": 0.0
+        },
+        {
+          "second": 252.69,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0461005247553693,
+          "preemptions": 0.0
+        },
+        {
+          "second": 255.16,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04699135615160832,
+          "preemptions": 0.0
+        },
+        {
+          "second": 257.66,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.047882187547847344,
+          "preemptions": 0.0
+        },
+        {
+          "second": 260.17,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04880085742521889,
+          "preemptions": 0.0
+        },
+        {
+          "second": 262.67,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04971952730259033,
+          "preemptions": 0.0
+        },
+        {
+          "second": 265.19,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05061035869882935,
+          "preemptions": 0.0
+        },
+        {
+          "second": 267.72,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.033559289005191895,
+          "preemptions": 0.0
+        },
+        {
+          "second": 270.22,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.034255251033503575,
+          "preemptions": 0.0
+        },
+        {
+          "second": 272.7,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.034937293821249105,
+          "preemptions": 0.0
+        },
+        {
+          "second": 275.23,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03560541736842837,
+          "preemptions": 0.0
+        },
+        {
+          "second": 277.72,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03627354091560764,
+          "preemptions": 0.0
+        },
+        {
+          "second": 280.19,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.036941664462786905,
+          "preemptions": 0.0
+        },
+        {
+          "second": 282.73,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03760978800996617,
+          "preemptions": 0.0
+        },
+        {
+          "second": 285.23,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03827791155714544,
+          "preemptions": 0.0
+        },
+        {
+          "second": 287.73,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.038946035104324706,
+          "preemptions": 0.0
+        },
+        {
+          "second": 290.22,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.039572400929805296,
+          "preemptions": 0.0
+        },
+        {
+          "second": 292.73,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04024052447698456,
+          "preemptions": 0.0
+        },
+        {
+          "second": 295.28,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04090864802416383,
+          "preemptions": 0.0
+        },
+        {
+          "second": 297.77,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.041576771571343096,
+          "preemptions": 0.0
+        },
+        {
+          "second": 300.28,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0422309758779561,
+          "preemptions": 0.0
+        },
+        {
+          "second": 302.77,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04287126094400284,
+          "preemptions": 0.0
+        },
+        {
+          "second": 305.25,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04352546525061596,
+          "preemptions": 0.0
+        },
+        {
+          "second": 307.78,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0441657503166627,
+          "preemptions": 0.0
+        },
+        {
+          "second": 310.3,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.044833873863841966,
+          "preemptions": 0.0
+        },
+        {
+          "second": 312.8,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02764361176454211,
+          "preemptions": 0.0
+        },
+        {
+          "second": 315.31,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.028172542906059084,
+          "preemptions": 0.0
+        },
+        {
+          "second": 317.8,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.028687554807009685,
+          "preemptions": 0.0
+        },
+        {
+          "second": 320.3,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.029202566707960398,
+          "preemptions": 0.0
+        },
+        {
+          "second": 322.81,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.029731497849477373,
+          "preemptions": 0.0
+        },
+        {
+          "second": 325.3,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.030246509750427975,
+          "preemptions": 0.0
+        },
+        {
+          "second": 327.8,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.030761521651378687,
+          "preemptions": 0.0
+        },
+        {
+          "second": 330.3,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03129045279289566,
+          "preemptions": 0.0
+        },
+        {
+          "second": 332.81,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03179154545328011,
+          "preemptions": 0.0
+        },
+        {
+          "second": 335.31,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03229263811366456,
+          "preemptions": 0.0
+        },
+        {
+          "second": 337.81,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03279373077404901,
+          "preemptions": 0.0
+        },
+        {
+          "second": 340.31,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.033308742674999614,
+          "preemptions": 0.0
+        },
+        {
+          "second": 342.84,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03382375457595033,
+          "preemptions": 0.0
+        },
+        {
+          "second": 345.34,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03432484723633478,
+          "preemptions": 0.0
+        },
+        {
+          "second": 347.83,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03482593989671923,
+          "preemptions": 0.0
+        },
+        {
+          "second": 350.33,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03532703255710368,
+          "preemptions": 0.0
+        },
+        {
+          "second": 352.83,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.01794190108987659,
+          "preemptions": 0.0
+        }
+      ],
+      "pages": [
+        {
+          "page_id": "D12-P037",
+          "started_at": 0.05,
+          "finished_at": 17.41,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 665,
+          "seconds": 17.36
+        },
+        {
+          "page_id": "D03-P020",
+          "started_at": 0.09,
+          "finished_at": 17.89,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 719,
+          "seconds": 17.8
+        },
+        {
+          "page_id": "D13-P054",
+          "started_at": 0.14,
+          "finished_at": 18.2,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 760,
+          "seconds": 18.06
+        },
+        {
+          "page_id": "D03-P012",
+          "started_at": 0.06,
+          "finished_at": 23.61,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1089,
+          "seconds": 23.55
+        },
+        {
+          "page_id": "D06-P078",
+          "started_at": 0.17,
+          "finished_at": 24.0,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1125,
+          "seconds": 23.83
+        },
+        {
+          "page_id": "D06-P025",
+          "started_at": 0.09,
+          "finished_at": 24.41,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1163,
+          "seconds": 24.31
+        },
+        {
+          "page_id": "D06-P033",
+          "started_at": 0.02,
+          "finished_at": 24.55,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1199,
+          "seconds": 24.53
+        },
+        {
+          "page_id": "D11-P011",
+          "started_at": 17.89,
+          "finished_at": 28.3,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 438,
+          "seconds": 10.41
+        },
+        {
+          "page_id": "D04-P009",
+          "started_at": 0.12,
+          "finished_at": 28.53,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1382,
+          "seconds": 28.41
+        },
+        {
+          "page_id": "D15-P011",
+          "started_at": 23.61,
+          "finished_at": 29.62,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 204,
+          "seconds": 6.02
+        },
+        {
+          "page_id": "D15-P003",
+          "started_at": 24.55,
+          "finished_at": 33.03,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 224,
+          "seconds": 8.48
+        },
+        {
+          "page_id": "D04-P011",
+          "started_at": 17.41,
+          "finished_at": 33.94,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 744,
+          "seconds": 16.53
+        },
+        {
+          "page_id": "D04-P029",
+          "started_at": 24.0,
+          "finished_at": 35.02,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 334,
+          "seconds": 11.02
+        },
+        {
+          "page_id": "D11-P035",
+          "started_at": 18.2,
+          "finished_at": 38.05,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 983,
+          "seconds": 19.84
+        },
+        {
+          "page_id": "D03-P026",
+          "started_at": 28.3,
+          "finished_at": 40.47,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 566,
+          "seconds": 12.17
+        },
+        {
+          "page_id": "D13-P001",
+          "started_at": 28.53,
+          "finished_at": 44.41,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 860,
+          "seconds": 15.88
+        },
+        {
+          "page_id": "D07-P011",
+          "started_at": 33.94,
+          "finished_at": 44.44,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 589,
+          "seconds": 10.5
+        },
+        {
+          "page_id": "D07-P015",
+          "started_at": 40.47,
+          "finished_at": 46.7,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 202,
+          "seconds": 6.23
+        },
+        {
+          "page_id": "D06-P084",
+          "started_at": 24.41,
+          "finished_at": 46.88,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1153,
+          "seconds": 22.47
+        },
+        {
+          "page_id": "D06-P032",
+          "started_at": 29.62,
+          "finished_at": 48.5,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1119,
+          "seconds": 18.88
+        },
+        {
+          "page_id": "D13-P055",
+          "started_at": 35.02,
+          "finished_at": 50.53,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 787,
+          "seconds": 15.51
+        },
+        {
+          "page_id": "D13-P031",
+          "started_at": 44.41,
+          "finished_at": 51.8,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 174,
+          "seconds": 7.39
+        },
+        {
+          "page_id": "D06-P079",
+          "started_at": 33.03,
+          "finished_at": 52.58,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1139,
+          "seconds": 19.55
+        },
+        {
+          "page_id": "D01-P008",
+          "started_at": 44.44,
+          "finished_at": 54.19,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 310,
+          "seconds": 9.75
+        },
+        {
+          "page_id": "D13-P057",
+          "started_at": 46.7,
+          "finished_at": 55.22,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 110,
+          "seconds": 8.52
+        },
+        {
+          "page_id": "D06-P096",
+          "started_at": 48.5,
+          "finished_at": 55.33,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 144,
+          "seconds": 6.83
+        },
+        {
+          "page_id": "D07-P017",
+          "started_at": 50.53,
+          "finished_at": 61.45,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 257,
+          "seconds": 10.92
+        },
+        {
+          "page_id": "D11-P052",
+          "started_at": 46.88,
+          "finished_at": 62.67,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 540,
+          "seconds": 15.8
+        },
+        {
+          "page_id": "D03-P008",
+          "started_at": 55.33,
+          "finished_at": 67.19,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 276,
+          "seconds": 11.86
+        },
+        {
+          "page_id": "D06-P080",
+          "started_at": 51.8,
+          "finished_at": 71.66,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 887,
+          "seconds": 19.86
+        },
+        {
+          "page_id": "D05-P021",
+          "started_at": 52.58,
+          "finished_at": 74.73,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 741,
+          "seconds": 22.16
+        },
+        {
+          "page_id": "D13-P046",
+          "started_at": 67.2,
+          "finished_at": 75.97,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 395,
+          "seconds": 8.77
+        },
+        {
+          "page_id": "D11-P005",
+          "started_at": 55.22,
+          "finished_at": 76.61,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 924,
+          "seconds": 21.39
+        },
+        {
+          "page_id": "D06-P031",
+          "started_at": 54.19,
+          "finished_at": 78.0,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 946,
+          "seconds": 23.81
+        },
+        {
+          "page_id": "D04-P005",
+          "started_at": 71.66,
+          "finished_at": 84.09,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 642,
+          "seconds": 12.44
+        },
+        {
+          "page_id": "D02-P009",
+          "started_at": 62.67,
+          "finished_at": 84.91,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 1206,
+          "seconds": 22.23
+        },
+        {
+          "page_id": "D06-P095",
+          "started_at": 74.73,
+          "finished_at": 90.47,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 912,
+          "seconds": 15.73
+        },
+        {
+          "page_id": "D06-P086",
+          "started_at": 78.0,
+          "finished_at": 93.09,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 902,
+          "seconds": 15.09
+        },
+        {
+          "page_id": "D06-P020",
+          "started_at": 75.97,
+          "finished_at": 93.69,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1101,
+          "seconds": 17.72
+        },
+        {
+          "page_id": "D14-P014",
+          "started_at": 76.61,
+          "finished_at": 93.75,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1021,
+          "seconds": 17.14
+        },
+        {
+          "page_id": "D09-P004",
+          "started_at": 61.45,
+          "finished_at": 97.08,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 2039,
+          "seconds": 35.62
+        },
+        {
+          "page_id": "D06-P023",
+          "started_at": 84.09,
+          "finished_at": 100.91,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 956,
+          "seconds": 16.81
+        },
+        {
+          "page_id": "D06-P046",
+          "started_at": 84.91,
+          "finished_at": 102.67,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1029,
+          "seconds": 17.77
+        },
+        {
+          "page_id": "D06-P008",
+          "started_at": 93.09,
+          "finished_at": 104.84,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 510,
+          "seconds": 11.75
+        },
+        {
+          "page_id": "D13-P009",
+          "started_at": 90.47,
+          "finished_at": 105.61,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 777,
+          "seconds": 15.14
+        },
+        {
+          "page_id": "D06-P044",
+          "started_at": 97.08,
+          "finished_at": 107.83,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 530,
+          "seconds": 10.75
+        },
+        {
+          "page_id": "D06-P010",
+          "started_at": 93.69,
+          "finished_at": 108.19,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 720,
+          "seconds": 14.5
+        },
+        {
+          "page_id": "D04-P025",
+          "started_at": 102.67,
+          "finished_at": 111.05,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 267,
+          "seconds": 8.38
+        },
+        {
+          "page_id": "D11-P046",
+          "started_at": 93.75,
+          "finished_at": 113.06,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 979,
+          "seconds": 19.31
+        },
+        {
+          "page_id": "D04-P033",
+          "started_at": 104.84,
+          "finished_at": 113.41,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 237,
+          "seconds": 8.56
+        },
+        {
+          "page_id": "D06-P039",
+          "started_at": 100.91,
+          "finished_at": 113.67,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 588,
+          "seconds": 12.77
+        },
+        {
+          "page_id": "D15-P008",
+          "started_at": 107.83,
+          "finished_at": 114.25,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 199,
+          "seconds": 6.42
+        },
+        {
+          "page_id": "D13-P051",
+          "started_at": 105.61,
+          "finished_at": 125.2,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 778,
+          "seconds": 19.59
+        },
+        {
+          "page_id": "D09-P016",
+          "started_at": 113.08,
+          "finished_at": 125.45,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 411,
+          "seconds": 12.38
+        },
+        {
+          "page_id": "D05-P023",
+          "started_at": 113.41,
+          "finished_at": 126.14,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 262,
+          "seconds": 12.74
+        },
+        {
+          "page_id": "D06-P068",
+          "started_at": 111.05,
+          "finished_at": 135.27,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1065,
+          "seconds": 24.22
+        },
+        {
+          "page_id": "D05-P012",
+          "started_at": 113.67,
+          "finished_at": 135.69,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 846,
+          "seconds": 22.01
+        },
+        {
+          "page_id": "D11-P036",
+          "started_at": 114.25,
+          "finished_at": 135.98,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 919,
+          "seconds": 21.73
+        },
+        {
+          "page_id": "D03-P004",
+          "started_at": 126.14,
+          "finished_at": 138.34,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 485,
+          "seconds": 12.2
+        },
+        {
+          "page_id": "D05-P001",
+          "started_at": 125.45,
+          "finished_at": 142.23,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 694,
+          "seconds": 16.78
+        },
+        {
+          "page_id": "D01-P005",
+          "started_at": 135.69,
+          "finished_at": 142.42,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 183,
+          "seconds": 6.74
+        },
+        {
+          "page_id": "D06-P049",
+          "started_at": 125.2,
+          "finished_at": 142.86,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 945,
+          "seconds": 17.66
+        },
+        {
+          "page_id": "D10-P002",
+          "started_at": 138.34,
+          "finished_at": 146.56,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 306,
+          "seconds": 8.22
+        },
+        {
+          "page_id": "D04-P030",
+          "started_at": 135.98,
+          "finished_at": 146.62,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 442,
+          "seconds": 10.64
+        },
+        {
+          "page_id": "D14-P010",
+          "started_at": 146.62,
+          "finished_at": 154.28,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 212,
+          "seconds": 7.66
+        },
+        {
+          "page_id": "D04-P031",
+          "started_at": 146.56,
+          "finished_at": 156.08,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 476,
+          "seconds": 9.52
+        },
+        {
+          "page_id": "D06-P029",
+          "started_at": 135.27,
+          "finished_at": 157.48,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1183,
+          "seconds": 22.22
+        },
+        {
+          "page_id": "D07-P006",
+          "started_at": 142.42,
+          "finished_at": 157.5,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 780,
+          "seconds": 15.08
+        },
+        {
+          "page_id": "D13-P065",
+          "started_at": 142.86,
+          "finished_at": 158.02,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 863,
+          "seconds": 15.16
+        },
+        {
+          "page_id": "D06-P057",
+          "started_at": 142.23,
+          "finished_at": 161.64,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1027,
+          "seconds": 19.41
+        },
+        {
+          "page_id": "D10-P006",
+          "started_at": 154.28,
+          "finished_at": 171.25,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 883,
+          "seconds": 16.97
+        },
+        {
+          "page_id": "D13-P013",
+          "started_at": 161.64,
+          "finished_at": 172.14,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 432,
+          "seconds": 10.5
+        },
+        {
+          "page_id": "D11-P018",
+          "started_at": 156.08,
+          "finished_at": 177.95,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1118,
+          "seconds": 21.88
+        },
+        {
+          "page_id": "D06-P056",
+          "started_at": 158.02,
+          "finished_at": 180.56,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1059,
+          "seconds": 22.55
+        },
+        {
+          "page_id": "D13-P019",
+          "started_at": 157.48,
+          "finished_at": 184.86,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 1376,
+          "seconds": 27.38
+        },
+        {
+          "page_id": "D01-P012",
+          "started_at": 177.95,
+          "finished_at": 187.78,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 500,
+          "seconds": 9.83
+        },
+        {
+          "page_id": "D06-P082",
+          "started_at": 171.25,
+          "finished_at": 189.66,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 990,
+          "seconds": 18.41
+        },
+        {
+          "page_id": "D13-P020",
+          "started_at": 157.5,
+          "finished_at": 190.3,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 1733,
+          "seconds": 32.8
+        },
+        {
+          "page_id": "D05-P019",
+          "started_at": 172.14,
+          "finished_at": 191.3,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 925,
+          "seconds": 19.16
+        },
+        {
+          "page_id": "D07-P018",
+          "started_at": 187.78,
+          "finished_at": 199.95,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 584,
+          "seconds": 12.17
+        },
+        {
+          "page_id": "D09-P018",
+          "started_at": 189.66,
+          "finished_at": 201.25,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 467,
+          "seconds": 11.59
+        },
+        {
+          "page_id": "D11-P023",
+          "started_at": 191.3,
+          "finished_at": 203.27,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 617,
+          "seconds": 11.97
+        },
+        {
+          "page_id": "D02-P014",
+          "started_at": 203.27,
+          "finished_at": 209.91,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 295,
+          "seconds": 6.64
+        },
+        {
+          "page_id": "D04-P026",
+          "started_at": 199.95,
+          "finished_at": 211.16,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 601,
+          "seconds": 11.2
+        },
+        {
+          "page_id": "D13-P037",
+          "started_at": 190.3,
+          "finished_at": 216.06,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1374,
+          "seconds": 25.76
+        },
+        {
+          "page_id": "D04-P014",
+          "started_at": 209.91,
+          "finished_at": 217.14,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 346,
+          "seconds": 7.24
+        },
+        {
+          "page_id": "D09-P021",
+          "started_at": 201.25,
+          "finished_at": 237.66,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 2823,
+          "seconds": 36.41
+        },
+        {
+          "page_id": "D10-P017",
+          "started_at": 38.05,
+          "finished_at": 266.16,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 17,
+          "seconds": 228.11
+        },
+        {
+          "page_id": "D03-P017",
+          "started_at": 108.19,
+          "finished_at": 312.33,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 21,
+          "seconds": 204.14
+        },
+        {
+          "page_id": "D01-P007",
+          "started_at": 180.56,
+          "finished_at": 350.53,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 17,
+          "seconds": 169.97
+        },
+        {
+          "page_id": "D09-P011",
+          "started_at": 184.86,
+          "finished_at": 353.7,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 31,
+          "seconds": 168.84
+        }
+      ],
+      "metrics_errors": []
+    },
+    {
+      "level": 16,
+      "stop_reason": null,
+      "measurement_seconds": 180.0,
+      "measured_pages": 72,
+      "measured_success_pages": 72,
+      "pages_per_minute": 24.0,
+      "latency_samples": 69,
+      "p50_page_seconds": 26.06,
+      "p95_page_seconds": 107.94,
+      "whole_round_pages": 97,
+      "whole_round_failure_pct": 4.12,
+      "page_status_counts": {
+        "ok": 93,
+        "truncated": 4
+      },
+      "running_peak": 16.0,
+      "waiting_peak": 2.0,
+      "kv_cache_peak": 0.07219910081705938,
+      "preemptions_delta": 0,
+      "metrics": [
+        {
+          "second": 0.48,
+          "running": 0.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0,
+          "preemptions": 0.0
+        },
+        {
+          "second": 3.48,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.007432874462369288,
+          "preemptions": 0.0
+        },
+        {
+          "second": 5.94,
+          "running": 10.0,
+          "waiting": 1.0,
+          "kv_cache": 0.03692774522222064,
+          "preemptions": 0.0
+        },
+        {
+          "second": 8.42,
+          "running": 0.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0,
+          "preemptions": 0.0
+        },
+        {
+          "second": 11.27,
+          "running": 4.0,
+          "waiting": 0.0,
+          "kv_cache": 0.014295060061523035,
+          "preemptions": 0.0
+        },
+        {
+          "second": 13.77,
+          "running": 12.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0430939687930626,
+          "preemptions": 0.0
+        },
+        {
+          "second": 16.25,
+          "running": 16.0,
+          "waiting": 0.0,
+          "kv_cache": 0.058265941010258504,
+          "preemptions": 0.0
+        },
+        {
+          "second": 18.77,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05336636833094388,
+          "preemptions": 0.0
+        },
+        {
+          "second": 21.28,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05105577439694886,
+          "preemptions": 0.0
+        },
+        {
+          "second": 23.8,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05541249669418036,
+          "preemptions": 0.0
+        },
+        {
+          "second": 26.3,
+          "running": 16.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0638336372367524,
+          "preemptions": 0.0
+        },
+        {
+          "second": 28.78,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0522528290856451,
+          "preemptions": 0.0
+        },
+        {
+          "second": 31.33,
+          "running": 12.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0491766769205072,
+          "preemptions": 0.0
+        },
+        {
+          "second": 33.84,
+          "running": 15.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06057653494425341,
+          "preemptions": 0.0
+        },
+        {
+          "second": 36.34,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05390921871302701,
+          "preemptions": 0.0
+        },
+        {
+          "second": 38.98,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.028673635566443534,
+          "preemptions": 0.0
+        },
+        {
+          "second": 41.47,
+          "running": 10.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04249544144871453,
+          "preemptions": 0.0
+        },
+        {
+          "second": 43.97,
+          "running": 16.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06526731901507454,
+          "preemptions": 0.0
+        },
+        {
+          "second": 46.45,
+          "running": 9.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03489553609955043,
+          "preemptions": 0.0
+        },
+        {
+          "second": 48.97,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05791795999610261,
+          "preemptions": 0.0
+        },
+        {
+          "second": 51.48,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05517586960455434,
+          "preemptions": 0.0
+        },
+        {
+          "second": 54.05,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05461909998190495,
+          "preemptions": 0.0
+        },
+        {
+          "second": 56.61,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0581963448074273,
+          "preemptions": 0.0
+        },
+        {
+          "second": 59.16,
+          "running": 12.0,
+          "waiting": 0.0,
+          "kv_cache": 0.051515109335634635,
+          "preemptions": 0.0
+        },
+        {
+          "second": 61.62,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.059769218991411854,
+          "preemptions": 0.0
+        },
+        {
+          "second": 64.16,
+          "running": 15.0,
+          "waiting": 0.0,
+          "kv_cache": 0.060145038486700164,
+          "preemptions": 0.0
+        },
+        {
+          "second": 66.66,
+          "running": 15.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06157872026502231,
+          "preemptions": 0.0
+        },
+        {
+          "second": 69.19,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05705496708099611,
+          "preemptions": 0.0
+        },
+        {
+          "second": 71.64,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05378394554793087,
+          "preemptions": 0.0
+        },
+        {
+          "second": 74.16,
+          "running": 16.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06547610762356804,
+          "preemptions": 0.0
+        },
+        {
+          "second": 76.7,
+          "running": 16.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06500285344431611,
+          "preemptions": 0.0
+        },
+        {
+          "second": 79.22,
+          "running": 12.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04842503792993058,
+          "preemptions": 0.0
+        },
+        {
+          "second": 81.72,
+          "running": 14.0,
+          "waiting": 2.0,
+          "kv_cache": 0.0604791002602898,
+          "preemptions": 0.0
+        },
+        {
+          "second": 84.34,
+          "running": 9.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03716437231184666,
+          "preemptions": 0.0
+        },
+        {
+          "second": 86.89,
+          "running": 9.0,
+          "waiting": 0.0,
+          "kv_cache": 0.041882994863800205,
+          "preemptions": 0.0
+        },
+        {
+          "second": 89.42,
+          "running": 15.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06787021700096041,
+          "preemptions": 0.0
+        },
+        {
+          "second": 91.95,
+          "running": 10.0,
+          "waiting": 0.0,
+          "kv_cache": 0.04937154628843454,
+          "preemptions": 0.0
+        },
+        {
+          "second": 94.48,
+          "running": 15.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06817644029341763,
+          "preemptions": 0.0
+        },
+        {
+          "second": 96.97,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05704104784042985,
+          "preemptions": 0.0
+        },
+        {
+          "second": 99.47,
+          "running": 15.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06898375624625919,
+          "preemptions": 0.0
+        },
+        {
+          "second": 101.98,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06408418356694456,
+          "preemptions": 0.0
+        },
+        {
+          "second": 104.48,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06458527622732901,
+          "preemptions": 0.0
+        },
+        {
+          "second": 107.02,
+          "running": 16.0,
+          "waiting": 0.0,
+          "kv_cache": 0.07219910081705938,
+          "preemptions": 0.0
+        },
+        {
+          "second": 109.55,
+          "running": 15.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06973539523683592,
+          "preemptions": 0.0
+        },
+        {
+          "second": 112.03,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.058530406581016936,
+          "preemptions": 0.0
+        },
+        {
+          "second": 114.55,
+          "running": 13.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05956043038291836,
+          "preemptions": 0.0
+        },
+        {
+          "second": 117.06,
+          "running": 14.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05791795999610261,
+          "preemptions": 0.0
+        },
+        {
+          "second": 120.34,
+          "running": 12.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05100009743468392,
+          "preemptions": 0.0
+        },
+        {
+          "second": 146.61,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.029995963420235805,
+          "preemptions": 0.0
+        },
+        {
+          "second": 155.52,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03422741255237116,
+          "preemptions": 0.0
+        },
+        {
+          "second": 183.14,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02458137883997047,
+          "preemptions": 0.0
+        },
+        {
+          "second": 200.84,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03934969308074554,
+          "preemptions": 0.0
+        },
+        {
+          "second": 224.52,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.036691118132594736,
+          "preemptions": 0.0
+        },
+        {
+          "second": 231.45,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.052141475161115225,
+          "preemptions": 0.0
+        },
+        {
+          "second": 246.86,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05112537059978006,
+          "preemptions": 0.0
+        },
+        {
+          "second": 250.77,
+          "running": 8.0,
+          "waiting": 0.0,
+          "kv_cache": 0.06402850660467962,
+          "preemptions": 0.0
+        },
+        {
+          "second": 253.98,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05787620227440393,
+          "preemptions": 0.0
+        },
+        {
+          "second": 256.47,
+          "running": 7.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0627896941942847,
+          "preemptions": 0.0
+        },
+        {
+          "second": 258.98,
+          "running": 6.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0595465111423521,
+          "preemptions": 0.0
+        },
+        {
+          "second": 261.52,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05663738986400901,
+          "preemptions": 0.0
+        },
+        {
+          "second": 264.03,
+          "running": 5.0,
+          "waiting": 0.0,
+          "kv_cache": 0.05755605974138056,
+          "preemptions": 0.0
+        },
+        {
+          "second": 266.5,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03552190192503102,
+          "preemptions": 0.0
+        },
+        {
+          "second": 269.0,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.036190025472210285,
+          "preemptions": 0.0
+        },
+        {
+          "second": 271.55,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03685814901938955,
+          "preemptions": 0.0
+        },
+        {
+          "second": 274.05,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03752627256656882,
+          "preemptions": 0.0
+        },
+        {
+          "second": 276.56,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.038194396113748086,
+          "preemptions": 0.0
+        },
+        {
+          "second": 279.06,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03886251966092735,
+          "preemptions": 0.0
+        },
+        {
+          "second": 281.53,
+          "running": 3.0,
+          "waiting": 0.0,
+          "kv_cache": 0.03951672396754036,
+          "preemptions": 0.0
+        },
+        {
+          "second": 284.12,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02234038110880665,
+          "preemptions": 0.0
+        },
+        {
+          "second": 286.64,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.022883231490889888,
+          "preemptions": 0.0
+        },
+        {
+          "second": 289.23,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.023412162632406752,
+          "preemptions": 0.0
+        },
+        {
+          "second": 291.75,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02396893225505614,
+          "preemptions": 0.0
+        },
+        {
+          "second": 294.27,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.024497863396573116,
+          "preemptions": 0.0
+        },
+        {
+          "second": 296.8,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.02502679453808998,
+          "preemptions": 0.0
+        },
+        {
+          "second": 299.31,
+          "running": 2.0,
+          "waiting": 0.0,
+          "kv_cache": 0.025555725679606955,
+          "preemptions": 0.0
+        },
+        {
+          "second": 301.81,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.00832370585860831,
+          "preemptions": 0.0
+        },
+        {
+          "second": 304.33,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.00862992915106553,
+          "preemptions": 0.0
+        },
+        {
+          "second": 306.84,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.008922233202956487,
+          "preemptions": 0.0
+        },
+        {
+          "second": 309.36,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.009228456495413595,
+          "preemptions": 0.0
+        },
+        {
+          "second": 311.88,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.009520760547304552,
+          "preemptions": 0.0
+        },
+        {
+          "second": 314.39,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.00982698383976166,
+          "preemptions": 0.0
+        },
+        {
+          "second": 316.91,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.010119287891652617,
+          "preemptions": 0.0
+        },
+        {
+          "second": 319.41,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.010411591943543574,
+          "preemptions": 0.0
+        },
+        {
+          "second": 321.94,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.010703895995434531,
+          "preemptions": 0.0
+        },
+        {
+          "second": 324.44,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.010996200047325377,
+          "preemptions": 0.0
+        },
+        {
+          "second": 326.94,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.011302423339782597,
+          "preemptions": 0.0
+        },
+        {
+          "second": 329.42,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.011580808151107291,
+          "preemptions": 0.0
+        },
+        {
+          "second": 331.94,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.011873112202998248,
+          "preemptions": 0.0
+        },
+        {
+          "second": 334.48,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.012165416254889094,
+          "preemptions": 0.0
+        },
+        {
+          "second": 336.97,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.012457720306780051,
+          "preemptions": 0.0
+        },
+        {
+          "second": 339.5,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.012736105118104746,
+          "preemptions": 0.0
+        },
+        {
+          "second": 342.03,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.013028409169995703,
+          "preemptions": 0.0
+        },
+        {
+          "second": 344.55,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.01332071322188666,
+          "preemptions": 0.0
+        },
+        {
+          "second": 347.06,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.013599098033211354,
+          "preemptions": 0.0
+        },
+        {
+          "second": 349.56,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0138914020851022,
+          "preemptions": 0.0
+        },
+        {
+          "second": 352.08,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.014169786896426895,
+          "preemptions": 0.0
+        },
+        {
+          "second": 354.62,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.014462090948317852,
+          "preemptions": 0.0
+        },
+        {
+          "second": 357.12,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.014740475759642546,
+          "preemptions": 0.0
+        },
+        {
+          "second": 359.64,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.015032779811533503,
+          "preemptions": 0.0
+        },
+        {
+          "second": 362.14,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.015311164622858198,
+          "preemptions": 0.0
+        },
+        {
+          "second": 364.64,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.015589549434182892,
+          "preemptions": 0.0
+        },
+        {
+          "second": 367.14,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.015867934245507587,
+          "preemptions": 0.0
+        },
+        {
+          "second": 369.66,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.01614631905683228,
+          "preemptions": 0.0
+        },
+        {
+          "second": 372.12,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.016424703868156976,
+          "preemptions": 0.0
+        },
+        {
+          "second": 374.62,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.016717007920047933,
+          "preemptions": 0.0
+        },
+        {
+          "second": 377.11,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.016995392731372627,
+          "preemptions": 0.0
+        },
+        {
+          "second": 379.61,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.01727377754269732,
+          "preemptions": 0.0
+        },
+        {
+          "second": 382.14,
+          "running": 1.0,
+          "waiting": 0.0,
+          "kv_cache": 0.017538243113455754,
+          "preemptions": 0.0
+        },
+        {
+          "second": 384.61,
+          "running": 0.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0,
+          "preemptions": 0.0
+        }
+      ],
+      "pages": [
+        {
+          "page_id": "D15-P011",
+          "started_at": 0.23,
+          "finished_at": 17.19,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 198,
+          "seconds": 16.95
+        },
+        {
+          "page_id": "D15-P003",
+          "started_at": 0.28,
+          "finished_at": 17.2,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 224,
+          "seconds": 16.92
+        },
+        {
+          "page_id": "D04-P029",
+          "started_at": 0.27,
+          "finished_at": 19.98,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 332,
+          "seconds": 19.72
+        },
+        {
+          "page_id": "D11-P011",
+          "started_at": 0.19,
+          "finished_at": 21.31,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 438,
+          "seconds": 21.12
+        },
+        {
+          "page_id": "D03-P026",
+          "started_at": 0.33,
+          "finished_at": 24.23,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 566,
+          "seconds": 23.91
+        },
+        {
+          "page_id": "D03-P020",
+          "started_at": 0.09,
+          "finished_at": 26.84,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 700,
+          "seconds": 26.75
+        },
+        {
+          "page_id": "D12-P037",
+          "started_at": 0.03,
+          "finished_at": 27.16,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 715,
+          "seconds": 27.12
+        },
+        {
+          "page_id": "D04-P011",
+          "started_at": 0.17,
+          "finished_at": 27.5,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 744,
+          "seconds": 27.33
+        },
+        {
+          "page_id": "D13-P054",
+          "started_at": 0.14,
+          "finished_at": 27.75,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 754,
+          "seconds": 27.61
+        },
+        {
+          "page_id": "D11-P035",
+          "started_at": 0.22,
+          "finished_at": 33.48,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 983,
+          "seconds": 33.27
+        },
+        {
+          "page_id": "D13-P031",
+          "started_at": 27.5,
+          "finished_at": 34.52,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 168,
+          "seconds": 7.02
+        },
+        {
+          "page_id": "D03-P012",
+          "started_at": 0.03,
+          "finished_at": 34.59,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1073,
+          "seconds": 34.56
+        },
+        {
+          "page_id": "D07-P015",
+          "started_at": 27.16,
+          "finished_at": 34.62,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 183,
+          "seconds": 7.47
+        },
+        {
+          "page_id": "D06-P078",
+          "started_at": 0.16,
+          "finished_at": 37.39,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1127,
+          "seconds": 37.23
+        },
+        {
+          "page_id": "D07-P011",
+          "started_at": 21.33,
+          "finished_at": 37.44,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 589,
+          "seconds": 16.11
+        },
+        {
+          "page_id": "D06-P084",
+          "started_at": 0.27,
+          "finished_at": 37.78,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1153,
+          "seconds": 37.52
+        },
+        {
+          "page_id": "D06-P025",
+          "started_at": 0.06,
+          "finished_at": 37.88,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1159,
+          "seconds": 37.81
+        },
+        {
+          "page_id": "D06-P033",
+          "started_at": 0.0,
+          "finished_at": 38.38,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1199,
+          "seconds": 38.38
+        },
+        {
+          "page_id": "D01-P008",
+          "started_at": 27.75,
+          "finished_at": 38.44,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 320,
+          "seconds": 10.69
+        },
+        {
+          "page_id": "D13-P057",
+          "started_at": 33.48,
+          "finished_at": 38.44,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 120,
+          "seconds": 4.95
+        },
+        {
+          "page_id": "D13-P001",
+          "started_at": 17.19,
+          "finished_at": 39.44,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 857,
+          "seconds": 22.25
+        },
+        {
+          "page_id": "D06-P096",
+          "started_at": 34.59,
+          "finished_at": 45.09,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 144,
+          "seconds": 10.5
+        },
+        {
+          "page_id": "D04-P009",
+          "started_at": 0.12,
+          "finished_at": 45.3,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1382,
+          "seconds": 45.17
+        },
+        {
+          "page_id": "D07-P017",
+          "started_at": 34.62,
+          "finished_at": 50.75,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 257,
+          "seconds": 16.12
+        },
+        {
+          "page_id": "D06-P032",
+          "started_at": 17.2,
+          "finished_at": 51.27,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1119,
+          "seconds": 34.06
+        },
+        {
+          "page_id": "D13-P055",
+          "started_at": 24.23,
+          "finished_at": 53.0,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 842,
+          "seconds": 28.77
+        },
+        {
+          "page_id": "D03-P008",
+          "started_at": 38.38,
+          "finished_at": 54.31,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 276,
+          "seconds": 15.94
+        },
+        {
+          "page_id": "D06-P079",
+          "started_at": 19.98,
+          "finished_at": 54.39,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1150,
+          "seconds": 34.41
+        },
+        {
+          "page_id": "D11-P052",
+          "started_at": 34.52,
+          "finished_at": 58.05,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 544,
+          "seconds": 23.53
+        },
+        {
+          "page_id": "D13-P046",
+          "started_at": 39.44,
+          "finished_at": 58.08,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 395,
+          "seconds": 18.64
+        },
+        {
+          "page_id": "D05-P021",
+          "started_at": 37.44,
+          "finished_at": 63.7,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 670,
+          "seconds": 26.27
+        },
+        {
+          "page_id": "D04-P005",
+          "started_at": 45.09,
+          "finished_at": 64.98,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 642,
+          "seconds": 19.89
+        },
+        {
+          "page_id": "D06-P080",
+          "started_at": 37.39,
+          "finished_at": 67.3,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 889,
+          "seconds": 29.91
+        },
+        {
+          "page_id": "D11-P005",
+          "started_at": 37.88,
+          "finished_at": 67.97,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 928,
+          "seconds": 30.09
+        },
+        {
+          "page_id": "D06-P031",
+          "started_at": 37.78,
+          "finished_at": 68.28,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 942,
+          "seconds": 30.5
+        },
+        {
+          "page_id": "D06-P095",
+          "started_at": 45.3,
+          "finished_at": 71.36,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 912,
+          "seconds": 26.06
+        },
+        {
+          "page_id": "D06-P008",
+          "started_at": 58.08,
+          "finished_at": 71.58,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 510,
+          "seconds": 13.5
+        },
+        {
+          "page_id": "D02-P009",
+          "started_at": 38.44,
+          "finished_at": 74.45,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 1202,
+          "seconds": 36.02
+        },
+        {
+          "page_id": "D06-P086",
+          "started_at": 53.02,
+          "finished_at": 74.61,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 902,
+          "seconds": 21.59
+        },
+        {
+          "page_id": "D14-P014",
+          "started_at": 51.27,
+          "finished_at": 77.22,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1015,
+          "seconds": 25.95
+        },
+        {
+          "page_id": "D04-P025",
+          "started_at": 68.28,
+          "finished_at": 77.7,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 267,
+          "seconds": 9.42
+        },
+        {
+          "page_id": "D13-P009",
+          "started_at": 58.05,
+          "finished_at": 77.73,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 778,
+          "seconds": 19.69
+        },
+        {
+          "page_id": "D06-P020",
+          "started_at": 50.75,
+          "finished_at": 77.88,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1105,
+          "seconds": 27.12
+        },
+        {
+          "page_id": "D06-P023",
+          "started_at": 54.31,
+          "finished_at": 78.47,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 956,
+          "seconds": 24.16
+        },
+        {
+          "page_id": "D06-P046",
+          "started_at": 54.39,
+          "finished_at": 83.39,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1025,
+          "seconds": 29.0
+        },
+        {
+          "page_id": "D04-P033",
+          "started_at": 71.36,
+          "finished_at": 83.55,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 237,
+          "seconds": 12.19
+        },
+        {
+          "page_id": "D06-P044",
+          "started_at": 67.3,
+          "finished_at": 83.94,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 530,
+          "seconds": 16.64
+        },
+        {
+          "page_id": "D15-P008",
+          "started_at": 74.45,
+          "finished_at": 84.58,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 199,
+          "seconds": 10.12
+        },
+        {
+          "page_id": "D06-P010",
+          "started_at": 63.7,
+          "finished_at": 84.64,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 724,
+          "seconds": 20.94
+        },
+        {
+          "page_id": "D06-P039",
+          "started_at": 67.97,
+          "finished_at": 90.7,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 588,
+          "seconds": 22.74
+        },
+        {
+          "page_id": "D05-P023",
+          "started_at": 77.73,
+          "finished_at": 94.92,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 262,
+          "seconds": 17.19
+        },
+        {
+          "page_id": "D11-P046",
+          "started_at": 64.98,
+          "finished_at": 95.3,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 979,
+          "seconds": 30.31
+        },
+        {
+          "page_id": "D01-P005",
+          "started_at": 84.66,
+          "finished_at": 95.86,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 183,
+          "seconds": 11.2
+        },
+        {
+          "page_id": "D13-P051",
+          "started_at": 71.58,
+          "finished_at": 99.25,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 781,
+          "seconds": 27.67
+        },
+        {
+          "page_id": "D09-P004",
+          "started_at": 38.44,
+          "finished_at": 99.83,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 2049,
+          "seconds": 61.39
+        },
+        {
+          "page_id": "D09-P016",
+          "started_at": 77.72,
+          "finished_at": 103.39,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 573,
+          "seconds": 25.67
+        },
+        {
+          "page_id": "D03-P004",
+          "started_at": 83.94,
+          "finished_at": 104.58,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 485,
+          "seconds": 20.64
+        },
+        {
+          "page_id": "D10-P002",
+          "started_at": 94.92,
+          "finished_at": 104.94,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 306,
+          "seconds": 10.01
+        },
+        {
+          "page_id": "D04-P030",
+          "started_at": 90.72,
+          "finished_at": 107.17,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 442,
+          "seconds": 16.45
+        },
+        {
+          "page_id": "D05-P012",
+          "started_at": 77.88,
+          "finished_at": 110.11,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 846,
+          "seconds": 32.23
+        },
+        {
+          "page_id": "D11-P036",
+          "started_at": 78.47,
+          "finished_at": 110.23,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 919,
+          "seconds": 31.77
+        },
+        {
+          "page_id": "D06-P068",
+          "started_at": 77.22,
+          "finished_at": 110.34,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1065,
+          "seconds": 33.12
+        },
+        {
+          "page_id": "D05-P001",
+          "started_at": 83.55,
+          "finished_at": 114.44,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 704,
+          "seconds": 30.89
+        },
+        {
+          "page_id": "D04-P031",
+          "started_at": 99.83,
+          "finished_at": 114.47,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 476,
+          "seconds": 14.64
+        },
+        {
+          "page_id": "D14-P010",
+          "started_at": 103.39,
+          "finished_at": 114.48,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 235,
+          "seconds": 11.09
+        },
+        {
+          "page_id": "D06-P049",
+          "started_at": 83.39,
+          "finished_at": 116.33,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 945,
+          "seconds": 32.94
+        },
+        {
+          "page_id": "D07-P006",
+          "started_at": 95.86,
+          "finished_at": 120.03,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 768,
+          "seconds": 24.17
+        },
+        {
+          "page_id": "D06-P029",
+          "started_at": 84.58,
+          "finished_at": 121.8,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1182,
+          "seconds": 37.22
+        },
+        {
+          "page_id": "D13-P065",
+          "started_at": 99.25,
+          "finished_at": 123.34,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 858,
+          "seconds": 24.09
+        },
+        {
+          "page_id": "D13-P013",
+          "started_at": 110.34,
+          "finished_at": 123.78,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 431,
+          "seconds": 13.44
+        },
+        {
+          "page_id": "D06-P057",
+          "started_at": 95.3,
+          "finished_at": 124.11,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1027,
+          "seconds": 28.81
+        },
+        {
+          "page_id": "D10-P006",
+          "started_at": 104.58,
+          "finished_at": 125.75,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 891,
+          "seconds": 21.17
+        },
+        {
+          "page_id": "D11-P018",
+          "started_at": 104.94,
+          "finished_at": 128.95,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1120,
+          "seconds": 24.02
+        },
+        {
+          "page_id": "D06-P056",
+          "started_at": 110.23,
+          "finished_at": 131.08,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1059,
+          "seconds": 20.84
+        },
+        {
+          "page_id": "D13-P019",
+          "started_at": 107.17,
+          "finished_at": 132.95,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 1383,
+          "seconds": 25.78
+        },
+        {
+          "page_id": "D01-P012",
+          "started_at": 114.48,
+          "finished_at": 133.8,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 499,
+          "seconds": 19.31
+        },
+        {
+          "page_id": "D13-P020",
+          "started_at": 110.11,
+          "finished_at": 137.78,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 1732,
+          "seconds": 27.67
+        },
+        {
+          "page_id": "D06-P082",
+          "started_at": 114.44,
+          "finished_at": 146.17,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 994,
+          "seconds": 31.74
+        },
+        {
+          "page_id": "D05-P019",
+          "started_at": 114.47,
+          "finished_at": 160.5,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 925,
+          "seconds": 46.03
+        },
+        {
+          "page_id": "D09-P011",
+          "started_at": 120.03,
+          "finished_at": 192.14,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 273,
+          "seconds": 72.11
+        },
+        {
+          "page_id": "D07-P018",
+          "started_at": 121.8,
+          "finished_at": 197.17,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 584,
+          "seconds": 75.38
+        },
+        {
+          "page_id": "D06-P076",
+          "started_at": 146.17,
+          "finished_at": 214.39,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 130,
+          "seconds": 68.22
+        },
+        {
+          "page_id": "D02-P014",
+          "started_at": 131.08,
+          "finished_at": 219.09,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 294,
+          "seconds": 88.01
+        },
+        {
+          "page_id": "D04-P026",
+          "started_at": 125.75,
+          "finished_at": 220.83,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 597,
+          "seconds": 95.08
+        },
+        {
+          "page_id": "D13-P037",
+          "started_at": 123.78,
+          "finished_at": 230.48,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1296,
+          "seconds": 106.7
+        },
+        {
+          "page_id": "D08-P005",
+          "started_at": 137.78,
+          "finished_at": 234.98,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 716,
+          "seconds": 97.2
+        },
+        {
+          "page_id": "D06-P053",
+          "started_at": 133.8,
+          "finished_at": 241.73,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1128,
+          "seconds": 107.94
+        },
+        {
+          "page_id": "D04-P032",
+          "started_at": 192.14,
+          "finished_at": 249.14,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 441,
+          "seconds": 57.0
+        },
+        {
+          "page_id": "D04-P014",
+          "started_at": 132.95,
+          "finished_at": 251.47,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 346,
+          "seconds": 118.51
+        },
+        {
+          "page_id": "D11-P023",
+          "started_at": 124.11,
+          "finished_at": 251.47,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 603,
+          "seconds": 127.36
+        },
+        {
+          "page_id": "D06-P051",
+          "started_at": 160.5,
+          "finished_at": 258.17,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1051,
+          "seconds": 97.67
+        },
+        {
+          "page_id": "D09-P018",
+          "started_at": 123.34,
+          "finished_at": 259.66,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 451,
+          "seconds": 136.31
+        },
+        {
+          "page_id": "D04-P037",
+          "started_at": 197.17,
+          "finished_at": 264.86,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 1436,
+          "seconds": 67.69
+        },
+        {
+          "page_id": "D10-P017",
+          "started_at": 26.84,
+          "finished_at": 265.45,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 17,
+          "seconds": 238.61
+        },
+        {
+          "page_id": "D03-P017",
+          "started_at": 74.61,
+          "finished_at": 283.7,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 31,
+          "seconds": 209.09
+        },
+        {
+          "page_id": "D01-P007",
+          "started_at": 116.33,
+          "finished_at": 301.17,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 17,
+          "seconds": 184.84
+        },
+        {
+          "page_id": "D09-P021",
+          "started_at": 128.95,
+          "finished_at": 384.91,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 21,
+          "seconds": 255.95
+        }
+      ],
+      "metrics_errors": []
+    },
+    {
+      "level": 32,
+      "stop_reason": "metrics_unavailable",
+      "measurement_seconds": 20.06,
+      "measured_pages": 0,
+      "measured_success_pages": 0,
+      "pages_per_minute": 0.0,
+      "latency_samples": 0,
+      "p50_page_seconds": null,
+      "p95_page_seconds": null,
+      "whole_round_pages": 32,
+      "whole_round_failure_pct": 15.62,
+      "page_status_counts": {
+        "timeout": 4,
+        "ok": 27,
+        "truncated": 1
+      },
+      "running_peak": null,
+      "waiting_peak": null,
+      "kv_cache_peak": null,
+      "preemptions_delta": 0,
+      "metrics": [
+        {
+          "second": 1.94,
+          "running": 0.0,
+          "waiting": 0.0,
+          "kv_cache": 0.0,
+          "preemptions": 0.0
+        }
+      ],
+      "pages": [
+        {
+          "page_id": "D15-P011",
+          "started_at": 0.23,
+          "finished_at": 54.41,
+          "status": "timeout",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 17,
+          "seconds": 54.17
+        },
+        {
+          "page_id": "D03-P020",
+          "started_at": 0.09,
+          "finished_at": 54.53,
+          "status": "timeout",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 31,
+          "seconds": 54.44
+        },
+        {
+          "page_id": "D11-P011",
+          "started_at": 0.2,
+          "finished_at": 72.48,
+          "status": "timeout",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 17,
+          "seconds": 72.28
+        },
+        {
+          "page_id": "D06-P096",
+          "started_at": 0.55,
+          "finished_at": 72.55,
+          "status": "timeout",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 17,
+          "seconds": 72.0
+        },
+        {
+          "page_id": "D07-P017",
+          "started_at": 0.58,
+          "finished_at": 107.45,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 257,
+          "seconds": 106.88
+        },
+        {
+          "page_id": "D03-P026",
+          "started_at": 0.31,
+          "finished_at": 108.16,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 566,
+          "seconds": 107.84
+        },
+        {
+          "page_id": "D04-P029",
+          "started_at": 0.25,
+          "finished_at": 108.59,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 332,
+          "seconds": 108.34
+        },
+        {
+          "page_id": "D11-P052",
+          "started_at": 0.55,
+          "finished_at": 111.47,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 540,
+          "seconds": 110.92
+        },
+        {
+          "page_id": "D07-P011",
+          "started_at": 0.39,
+          "finished_at": 111.78,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 589,
+          "seconds": 111.39
+        },
+        {
+          "page_id": "D05-P021",
+          "started_at": 0.62,
+          "finished_at": 113.25,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 670,
+          "seconds": 112.62
+        },
+        {
+          "page_id": "D13-P054",
+          "started_at": 0.12,
+          "finished_at": 114.42,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 752,
+          "seconds": 114.3
+        },
+        {
+          "page_id": "D13-P001",
+          "started_at": 0.33,
+          "finished_at": 115.81,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 861,
+          "seconds": 115.48
+        },
+        {
+          "page_id": "D06-P080",
+          "started_at": 0.59,
+          "finished_at": 115.97,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 887,
+          "seconds": 115.38
+        },
+        {
+          "page_id": "D06-P031",
+          "started_at": 0.66,
+          "finished_at": 117.11,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 946,
+          "seconds": 116.45
+        },
+        {
+          "page_id": "D06-P078",
+          "started_at": 0.16,
+          "finished_at": 120.25,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1124,
+          "seconds": 120.09
+        },
+        {
+          "page_id": "D06-P032",
+          "started_at": 0.34,
+          "finished_at": 120.28,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1119,
+          "seconds": 119.94
+        },
+        {
+          "page_id": "D06-P079",
+          "started_at": 0.38,
+          "finished_at": 120.51,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1141,
+          "seconds": 120.14
+        },
+        {
+          "page_id": "D11-P035",
+          "started_at": 0.2,
+          "finished_at": 120.51,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 983,
+          "seconds": 120.31
+        },
+        {
+          "page_id": "D06-P084",
+          "started_at": 0.26,
+          "finished_at": 121.11,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1155,
+          "seconds": 120.84
+        },
+        {
+          "page_id": "D06-P033",
+          "started_at": 0.0,
+          "finished_at": 122.09,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1199,
+          "seconds": 122.09
+        },
+        {
+          "page_id": "D15-P003",
+          "started_at": 0.3,
+          "finished_at": 123.31,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 224,
+          "seconds": 123.02
+        },
+        {
+          "page_id": "D13-P031",
+          "started_at": 0.47,
+          "finished_at": 123.33,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 174,
+          "seconds": 122.86
+        },
+        {
+          "page_id": "D04-P009",
+          "started_at": 0.11,
+          "finished_at": 124.26,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1382,
+          "seconds": 124.16
+        },
+        {
+          "page_id": "D01-P008",
+          "started_at": 0.51,
+          "finished_at": 127.22,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 320,
+          "seconds": 126.7
+        },
+        {
+          "page_id": "D13-P055",
+          "started_at": 0.44,
+          "finished_at": 128.97,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 823,
+          "seconds": 128.53
+        },
+        {
+          "page_id": "D13-P057",
+          "started_at": 0.53,
+          "finished_at": 129.2,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 118,
+          "seconds": 128.67
+        },
+        {
+          "page_id": "D12-P037",
+          "started_at": 0.03,
+          "finished_at": 130.26,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "table",
+          "request_count": 2,
+          "output_tokens": 715,
+          "seconds": 130.23
+        },
+        {
+          "page_id": "D07-P015",
+          "started_at": 0.47,
+          "finished_at": 138.26,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 201,
+          "seconds": 137.8
+        },
+        {
+          "page_id": "D04-P011",
+          "started_at": 0.16,
+          "finished_at": 143.45,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 739,
+          "seconds": 143.3
+        },
+        {
+          "page_id": "D06-P025",
+          "started_at": 0.08,
+          "finished_at": 144.76,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1159,
+          "seconds": 144.69
+        },
+        {
+          "page_id": "D03-P012",
+          "started_at": 0.06,
+          "finished_at": 147.91,
+          "status": "ok",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 1073,
+          "seconds": 147.84
+        },
+        {
+          "page_id": "D10-P017",
+          "started_at": 0.45,
+          "finished_at": 242.2,
+          "status": "truncated",
+          "phase": "extract",
+          "page_type": "text",
+          "request_count": 2,
+          "output_tokens": 17,
+          "seconds": 241.75
+        }
+      ],
+      "metrics_errors": [
+        {
+          "second": 25.41,
+          "error": "TimeoutError"
+        },
+        {
+          "second": 37.42,
+          "error": "URLError"
+        },
+        {
+          "second": 49.45,
+          "error": "URLError"
+        }
+      ]
+    }
+  ],
+  "stop_reason": "metrics_unavailable",
+  "estimate": {
+    "highest_evaluable_level": 16,
+    "peak_throughput_level": 8,
+    "peak_pages_per_minute": 24.33,
+    "first_level_within_90pct_of_peak": 8,
+    "largest_observed_vllm_running": 16.0
+  }
+}

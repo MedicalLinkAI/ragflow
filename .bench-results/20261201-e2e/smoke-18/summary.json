@@ -1,0 +1,182 @@
+{
+  "documents": 1,
+  "pages": 18,
+  "sample_count": 1,
+  "samples": [
+    "D12"
+  ],
+  "seed": 42,
+  "inventory": [
+    {
+      "sample": "D01",
+      "pages": 13,
+      "sha256": "2363e9acc51e364881afe0c158533c9541e550e064cb61c8023c32da9f287080"
+    },
+    {
+      "sample": "D02",
+      "pages": 21,
+      "sha256": "17bd6f6f2b5078dcd18b6143c7f127f925fa9509a1eaf3f48c6c44b4585b4d50"
+    },
+    {
+      "sample": "D03",
+      "pages": 30,
+      "sha256": "946336dc80f5c5b931d3c53f8d189e3ec3affd1bdbcd67067ca1ddf6874e58b0"
+    },
+    {
+      "sample": "D04",
+      "pages": 45,
+      "sha256": "0edc0c1118398739ec563a5a37e4b94a670bf278e8fac75bfff22a63864ef983"
+    },
+    {
+      "sample": "D05",
+      "pages": 23,
+      "sha256": "711b51d62a19393b854a5759e328ae710fad112fed0a66cf44fc112b0b8a1a94"
+    },
+    {
+      "sample": "D06",
+      "pages": 96,
+      "sha256": "63dd04fa2efc6f9f53c17a57ea19d234311ea40f00c5460289fce8696ab0e2fc"
+    },
+    {
+      "sample": "D07",
+      "pages": 29,
+      "sha256": "7aaca2b76e152b4f8ad168217cf419a8cbce2166cc63c43b8c973ad5d28d56c1"
+    },
+    {
+      "sample": "D08",
+      "pages": 17,
+      "sha256": "bf6963a451321fea71692f796c27a31b39ad9e8bd1100cbb02edd5aa192c00bf"
+    },
+    {
+      "sample": "D09",
+      "pages": 39,
+      "sha256": "41a76349a517c8251268d89fdc9cfff8b988b6751ae18399c9dfc279262fa897"
+    },
+    {
+      "sample": "D10",
+      "pages": 34,
+      "sha256": "2f2613ee0949711ce420baf93bf175ccc54148319cd83ea3f3357566578058f2"
+    },
+    {
+      "sample": "D11",
+      "pages": 28,
+      "sha256": "7cdc1042236d5fe327f77e4e64893a2a4b5ac00d74dd664ab4611d2ae056cdce"
+    },
+    {
+      "sample": "D12",
+      "pages": 18,
+      "sha256": "5f341d5cefa7ab578d358eed9e1a66af0f89b68ba1343b7f62d440fa4e9e93a7"
+    },
+    {
+      "sample": "D13",
+      "pages": 54,
+      "sha256": "a38e20d363df86fa31c4e4f148d77e23c5c09dafc14446783e36b0ce5370eb6f"
+    },
+    {
+      "sample": "D14",
+      "pages": 43,
+      "sha256": "6518fe4336afac4b4647f7cf50ca62c97693c35bf9df7aefad6ac61a0e806818"
+    },
+    {
+      "sample": "D15",
+      "pages": 70,
+      "sha256": "41d30f9b0c529b8465559e9c7c3b89c45cac17a2bb5be3c345c2cc9bde1644ca"
+    },
+    {
+      "sample": "D16",
+      "pages": 17,
+      "sha256": "74fa4affbc2d14a6f8b192242ee709556db474f7eb424833b035dc8cf90ccef2"
+    },
+    {
+      "sample": "D17",
+      "pages": 18,
+      "sha256": "cb1dceef8600dab8e1a264ae54749f31984534508c5d5829f4e623297ff0ec0a"
+    },
+    {
+      "sample": "D18",
+      "pages": 21,
+      "sha256": "d7720fad6f7ac4aa4c7d3a02a384c727df34e210a7bbf3aad7601aced9e68b85"
+    },
+    {
+      "sample": "D19",
+      "pages": 18,
+      "sha256": "955ffe5b9f85967d72e16eb43e39275d425155e72519b60152dc281e1a4c968b"
+    },
+    {
+      "sample": "D20",
+      "pages": 23,
+      "sha256": "4ccb6c142b5503dc7bfc0fb1273d1197d8dee6084363795ef0d5b0b01cf17924"
+    }
+  ],
+  "verdict": "pass",
+  "submit_span_seconds": 0.0,
+  "drained": true,
+  "on_time_docs": 1,
+  "on_time_pages": 18,
+  "ready_latency_p50_seconds": 385.024230799987,
+  "ready_latency_p95_seconds": 385.024230799987,
+  "ready_latency_max_seconds": 385.024230799987,
+  "observation_makespan_seconds": 385.02426059998106,
+  "on_time_pages_per_minute_over_wave": 2.8050180482576406,
+  "run_id": "4be817f12378",
+  "dataset_id": "fb850778372011f195bd2a5fbb884e34",
+  "sla_seconds": 1500,
+  "model_sample_peaks": {
+    "vl": {
+      "samples": 64,
+      "num_requests_running": 13.0,
+      "num_requests_waiting": 0.0,
+      "kv_cache_usage_perc": 0.05016494300070984
+    },
+    "split-a": {
+      "samples": 64,
+      "num_requests_running": 2.0,
+      "num_requests_waiting": 0.0,
+      "kv_cache_usage_perc": 0.016696481812760844
+    },
+    "split-b": {
+      "samples": 64,
+      "num_requests_running": 1.0,
+      "num_requests_waiting": 0.0,
+      "kv_cache_usage_perc": 0.026237328562909945
+    }
+  },
+  "model_idle_on_exit": {
+    "vl": true,
+    "split-a": true,
+    "split-b": true
+  },
+  "results": [
+    {
+      "doc_id": "19614c0aed7b11f1899647f63d267486",
+      "sample": "D12",
+      "pages": 18,
+      "sent_at": "2026-12-01T11:34:04.191+00:00",
+      "patient_verified": true,
+      "terminal": true,
+      "poll_errors": 1,
+      "last_run": "DONE",
+      "mode": "new_parse",
+      "ack_seconds": 0.4156293999985792,
+      "chunk_count": 18,
+      "server_process_begin_at": "2026-12-01T19:34:04",
+      "server_process_duration": 383.1596,
+      "last_poll_error": "ConnectionError",
+      "clinical_counts": {
+        "OutpatientRecord": 2,
+        "AdmissionRecord": 0,
+        "DischargeRecord": 0,
+        "MedicationRecord": 0,
+        "PrescriptionRecord": 0,
+        "ExaminationReport": 7,
+        "LabReport": 7,
+        "ProgressNote": 0,
+        "MedicalOrder": 2
+      },
+      "outcome": "pass",
+      "observed_ready_seconds": 385.024230799987,
+      "last_incomplete_seconds_lower_bound": 378.82481060002465,
+      "observed_seconds": 385.02426059998106
+    }
+  ]
+}

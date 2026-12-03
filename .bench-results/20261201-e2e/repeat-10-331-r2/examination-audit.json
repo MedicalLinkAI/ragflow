@@ -1,0 +1,27 @@
+{
+  "wave": "repeat-10-331-r2",
+  "sample": "D09",
+  "stage_seconds": 1034.42,
+  "milestones": {
+    "coord_response": {
+      "count": 29,
+      "first_seconds": 4.0,
+      "last_seconds": 1036.2
+    },
+    "coord_start": {
+      "count": 29,
+      "first_seconds": 4.0,
+      "last_seconds": 1036.3
+    },
+    "text_start": {
+      "count": 5,
+      "first_seconds": 5.9,
+      "last_seconds": 16.5
+    },
+    "text_output": {
+      "count": 5,
+      "first_seconds": 18.7,
+      "last_seconds": 57.5
+    }
+  }
+}

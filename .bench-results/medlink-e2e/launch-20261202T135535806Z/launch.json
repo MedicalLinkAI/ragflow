@@ -1,0 +1,16 @@
+[
+  {
+    "label": "test",
+    "pid": 40056,
+    "output": "D:\\projects\\zxwl\\ragflow\\.bench-results\\medlink-e2e\\test\\load-20261202T135535806Z",
+    "stdout": "D:\\projects\\zxwl\\ragflow\\.bench-results\\medlink-e2e\\launch-20261202T135535806Z\\test.stdout.log",
+    "stderr": "D:\\projects\\zxwl\\ragflow\\.bench-results\\medlink-e2e\\launch-20261202T135535806Z\\test.stderr.log"
+  },
+  {
+    "label": "prod",
+    "pid": 52420,
+    "output": "D:\\projects\\zxwl\\ragflow\\.bench-results\\medlink-e2e\\prod\\load-20261202T135535806Z",
+    "stdout": "D:\\projects\\zxwl\\ragflow\\.bench-results\\medlink-e2e\\launch-20261202T135535806Z\\prod.stdout.log",
+    "stderr": "D:\\projects\\zxwl\\ragflow\\.bench-results\\medlink-e2e\\launch-20261202T135535806Z\\prod.stderr.log"
+  }
+]

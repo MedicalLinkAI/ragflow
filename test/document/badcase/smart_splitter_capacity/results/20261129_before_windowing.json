@@ -1,0 +1,335 @@
+{
+  "node": "10.16.3.16",
+  "canvas_id": "3be6fcd058ce11f1ab13b5606b24de97",
+  "ragflow_evidence_observed_at": "2026-11-29T11:07:46.003207+08:00",
+  "medlinkai_fingerprints_observed_at": "2026-11-29T11:16:26.020063+08:00",
+  "row_fingerprint_expression": "md5((to_jsonb(row) - excluded_columns)::text)",
+  "excluded_columns": [
+    "id",
+    "created_at",
+    "updated_at",
+    "create_time",
+    "update_time",
+    "extracted_at",
+    "created_by",
+    "updated_by",
+    "chunk_id",
+    "encounter_id",
+    "patient_id",
+    "source_id",
+    "source_doc_name",
+    "source_name"
+  ],
+  "documents": [
+    {
+      "source_id": "120e9182df3a11f1b0da519ec896a532",
+      "ragflow_run": 3,
+      "ragflow_update_time_ms": 1794558746844,
+      "ragflow_indexed_chunks": 4,
+      "ragflow_indexed_tokens": 5072,
+      "smart_splitter_prompt_tokens": 61859,
+      "smart_splitter_prompt_chars": 73009,
+      "bbox_markers": 3939,
+      "smart_splitter_seconds": 168,
+      "medlinkai": {
+        "clinical_admission": {
+          "count": 1,
+          "row_fingerprints": [
+            "aea1243f3527d853ffca5708f07f7419"
+          ]
+        },
+        "clinical_discharge_summary": {
+          "count": 1,
+          "row_fingerprints": [
+            "1cfbdf82075f735a4ecee2d2f6365219"
+          ]
+        },
+        "clinical_medical_order": {
+          "count": 1,
+          "row_fingerprints": [
+            "78e25f047ed9d5db8a474b342b8278ee"
+          ]
+        },
+        "clinical_examination_report": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_lab_report": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_outpatients": {
+          "count": 1,
+          "row_fingerprints": [
+            "4ee9a73f848f5166c58098d95312bdf2"
+          ]
+        },
+        "medical_encounters": {
+          "count": 3,
+          "row_fingerprints": [
+            "8fecf95e3d06592385d2c1c30d6f28fd",
+            "9ce02ba135dd61a4acd9a3d39576cde4",
+            "a45916a563d191099a847fc68c4e8be0"
+          ]
+        }
+      }
+    },
+    {
+      "source_id": "fc32d7cce3c311f192bec7bb49116a4f",
+      "ragflow_run": 3,
+      "ragflow_update_time_ms": 1795067743561,
+      "ragflow_indexed_chunks": 15,
+      "ragflow_indexed_tokens": 8303,
+      "smart_splitter_prompt_tokens": 59421,
+      "smart_splitter_prompt_chars": 77980,
+      "bbox_markers": 3956,
+      "smart_splitter_seconds": 250,
+      "medlinkai": {
+        "clinical_admission": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_discharge_summary": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_medical_order": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_examination_report": {
+          "count": 8,
+          "row_fingerprints": [
+            "152f6ec905fb6ecc7094dfd212d6dbcc",
+            "1b1a2ded5190bc4ae9b83e87e274d113",
+            "407e096a15242269338ec1f5965367a2",
+            "704360f19dab82498f5842b5f6587965",
+            "8637a52430a6ca6fa238b9ae2ebe4c10",
+            "8a77eb5632456a7183b77c2edd3fc070",
+            "a810e6e99b7b1f8cc6f4d6c88c306e9e",
+            "f839eaf4adc5e70154ed60adbb04e2ce"
+          ]
+        },
+        "clinical_lab_report": {
+          "count": 6,
+          "row_fingerprints": [
+            "5ff36dbc7ebd650baae481b2f57db60e",
+            "a66a8472138f4b8d37caa30ef4b78efd",
+            "ecb4fb2cdaa65c59ecd343af975b7233",
+            "ecb4fb2cdaa65c59ecd343af975b7233",
+            "ecb4fb2cdaa65c59ecd343af975b7233",
+            "ecb4fb2cdaa65c59ecd343af975b7233"
+          ]
+        },
+        "clinical_outpatients": {
+          "count": 1,
+          "row_fingerprints": [
+            "e9fb3c9d1282c20ff5f9aad454e32206"
+          ]
+        },
+        "medical_encounters": {
+          "count": 3,
+          "row_fingerprints": [
+            "5dab44f116c95fdfc0a2ee7f15fc525d",
+            "ae329918f4d00a040cf65c3279f0115d",
+            "b6e913606bf82c3fbdb97f51fb189767"
+          ]
+        }
+      }
+    },
+    {
+      "source_id": "afbed444df1411f1b0da519ec896a532",
+      "ragflow_run": 3,
+      "ragflow_update_time_ms": 1794543861981,
+      "ragflow_indexed_chunks": 15,
+      "ragflow_indexed_tokens": 17427,
+      "smart_splitter_prompt_tokens": 41736,
+      "smart_splitter_prompt_chars": 55314,
+      "bbox_markers": 2356,
+      "smart_splitter_seconds": 316,
+      "medlinkai": {
+        "clinical_admission": {
+          "count": 1,
+          "row_fingerprints": [
+            "662e92a168147a767d8db9c1836d3305"
+          ]
+        },
+        "clinical_discharge_summary": {
+          "count": 1,
+          "row_fingerprints": [
+            "c08dcaa7edbc36b0dc22a031c703cb1c"
+          ]
+        },
+        "clinical_medical_order": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_examination_report": {
+          "count": 6,
+          "row_fingerprints": [
+            "64a564d2c7d755d11f54c3aeb477bb47",
+            "77aacb38fd8217a7f9ff71be4e081258",
+            "9028b913369ddf755b9cb6e80c3ccb73",
+            "ad5480e744e9e45c67bb7cecf2024d71",
+            "f4feedcb1bb9a39950b44011d3da03de",
+            "fd3a60d3f4088d4e9075f92af07716c3"
+          ]
+        },
+        "clinical_lab_report": {
+          "count": 2,
+          "row_fingerprints": [
+            "064a50ad440fbb8bc537767118bf4964",
+            "064a50ad440fbb8bc537767118bf4964"
+          ]
+        },
+        "clinical_outpatients": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "medical_encounters": {
+          "count": 8,
+          "row_fingerprints": [
+            "1588c7bc8fdb3f37e3422505a9bf0436",
+            "2aa59a4b56697c1f3ba3e4fcb7ca7efc",
+            "46685fa4e21912e31933083c8b0bfa84",
+            "616e706cf610503fc1ff2c6c096e7d6a",
+            "634c52624884503e02e4e4b182eeff4f",
+            "6e40fe00758c4a9e2ff96280bd03f063",
+            "c83a20f8a874ed4706a11129b9e6739e",
+            "d10d2193a8a0b7c3194004b4e154c068"
+          ]
+        }
+      }
+    },
+    {
+      "source_id": "47e638f6c85f11f1964597db3dc43626",
+      "ragflow_run": 3,
+      "ragflow_update_time_ms": 1795401867876,
+      "ragflow_indexed_chunks": 18,
+      "ragflow_indexed_tokens": 12617,
+      "smart_splitter_prompt_tokens": 34556,
+      "smart_splitter_prompt_chars": 43380,
+      "bbox_markers": 1463,
+      "smart_splitter_seconds": 202,
+      "medlinkai": {
+        "clinical_admission": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_discharge_summary": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_medical_order": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_examination_report": {
+          "count": 9,
+          "row_fingerprints": [
+            "00e1e1e3ca6c6fd7cbeca87f43e94d5c",
+            "1b909ccffa0ccac7561a469d94381e44",
+            "3ade68c05a99ee533a3f60bca1459574",
+            "4042af631d88832acb13f90c5d1c60d6",
+            "4a8f5284dc3af309729a66a3163747a6",
+            "5909fbf20cbe0a543c0ebb4131a7f110",
+            "68d034fac034bda932ebca4654400614",
+            "b38b60cddc95063a0c0db8eddae04596",
+            "db67b8727986ea560a3a489094f9f986"
+          ]
+        },
+        "clinical_lab_report": {
+          "count": 8,
+          "row_fingerprints": [
+            "2fbaf4c7c1622a0113eec994205de339",
+            "2fbaf4c7c1622a0113eec994205de339",
+            "2fbaf4c7c1622a0113eec994205de339",
+            "2fbaf4c7c1622a0113eec994205de339",
+            "2fbaf4c7c1622a0113eec994205de339",
+            "2fbaf4c7c1622a0113eec994205de339",
+            "2fbaf4c7c1622a0113eec994205de339",
+            "2fbaf4c7c1622a0113eec994205de339"
+          ]
+        },
+        "clinical_outpatients": {
+          "count": 1,
+          "row_fingerprints": [
+            "908bc628dbe1cf6298a0616757153375"
+          ]
+        },
+        "medical_encounters": {
+          "count": 3,
+          "row_fingerprints": [
+            "4d4f212b32c911d569ba5b9ee36f15d8",
+            "ca98b93684b8ddf114c30cccc2cf8596",
+            "fb815f8246da2e865ac6042bddc998c4"
+          ]
+        }
+      }
+    },
+    {
+      "source_id": "cb5494c8e3f111f192bec7bb49116a4f",
+      "ragflow_run": 3,
+      "ragflow_update_time_ms": 1795076961156,
+      "ragflow_indexed_chunks": 17,
+      "ragflow_indexed_tokens": 13149,
+      "smart_splitter_prompt_tokens": 33340,
+      "smart_splitter_prompt_chars": 41514,
+      "bbox_markers": 1361,
+      "smart_splitter_seconds": 142,
+      "medlinkai": {
+        "clinical_admission": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_discharge_summary": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_medical_order": {
+          "count": 0,
+          "row_fingerprints": []
+        },
+        "clinical_examination_report": {
+          "count": 8,
+          "row_fingerprints": [
+            "0696510f4d27f590a920f95df19feb95",
+            "260d278779e21e0f43fe65fd157decca",
+            "3aa5f7a8eac5f6746ce4486754da5751",
+            "8650688204815c614dd5da3f6d0f8693",
+            "9fc7c8930139fdff48ace47f8aeb7e8b",
+            "c2f82d2d781b3c11ccb5991436edfa81",
+            "c452c62c603edc265009d214e2f0fe2b",
+            "d03f9beaa6e7b73b070022497cc3beb9"
+          ]
+        },
+        "clinical_lab_report": {
+          "count": 8,
+          "row_fingerprints": [
+            "5fa9adf73a5f0639b88ef5ba1eec6672",
+            "5fa9adf73a5f0639b88ef5ba1eec6672",
+            "5fa9adf73a5f0639b88ef5ba1eec6672",
+            "5fa9adf73a5f0639b88ef5ba1eec6672",
+            "5fa9adf73a5f0639b88ef5ba1eec6672",
+            "5fa9adf73a5f0639b88ef5ba1eec6672",
+            "5fa9adf73a5f0639b88ef5ba1eec6672",
+            "5fa9adf73a5f0639b88ef5ba1eec6672"
+          ]
+        },
+        "clinical_outpatients": {
+          "count": 1,
+          "row_fingerprints": [
+            "9e6c96eb07270f92f06517412cd94095"
+          ]
+        },
+        "medical_encounters": {
+          "count": 2,
+          "row_fingerprints": [
+            "07a08ea999bbd82b2458fe37706f9d46",
+            "1d26418197933408ebd3228da5f746a5"
+          ]
+        }
+      }
+    }
+  ]
+}

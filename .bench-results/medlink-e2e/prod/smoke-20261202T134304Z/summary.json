@@ -1,0 +1,36 @@
+{
+  "environment": "prod",
+  "dataset_id": "fb850778372011f195bd2a5fbb884e34",
+  "sample": "synthetic-outpatient-smoke",
+  "pages": 1,
+  "document": {
+    "doc_id": "4d52a384ee5611f18fc6ff9122d21796",
+    "sample": "D01",
+    "pages": 1,
+    "sent_at": "2026-12-02T13:43:06.034+00:00",
+    "patient_verified": true,
+    "terminal": true,
+    "poll_errors": 0,
+    "last_run": "DONE",
+    "mode": "new_parse",
+    "ack_seconds": 0.1723437000036938,
+    "chunk_count": 1,
+    "server_process_begin_at": "2026-12-02T13:43:06",
+    "server_process_duration": 83.08775,
+    "clinical_counts": {
+      "OutpatientRecord": 1,
+      "AdmissionRecord": 0,
+      "DischargeRecord": 0,
+      "MedicationRecord": 0,
+      "PrescriptionRecord": 0,
+      "ExaminationReport": 0,
+      "LabReport": 0,
+      "ProgressNote": 0,
+      "MedicalOrder": 0
+    },
+    "outcome": "pass",
+    "observed_ready_seconds": 85.12405620000209,
+    "last_incomplete_seconds_lower_bound": 79.64475020000827,
+    "observed_seconds": 85.1241122000065
+  }
+}

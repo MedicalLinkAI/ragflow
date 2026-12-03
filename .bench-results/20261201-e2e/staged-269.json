@@ -1,0 +1,17 @@
+{
+  "D12": {
+    "doc_id": "613e4f8aed8211f1899647f63d267486",
+    "copy_id": "E2E3b1e27f5f18402",
+    "sha256": "5f341d5cefa7ab578d358eed9e1a66af0f89b68ba1343b7f62d440fa4e9e93a7"
+  },
+  "D02": {
+    "doc_id": "6a900146ed8211f1899647f63d267486",
+    "copy_id": "E2E3b1e27f5f18406",
+    "sha256": "17bd6f6f2b5078dcd18b6143c7f127f925fa9509a1eaf3f48c6c44b4585b4d50"
+  },
+  "D10": {
+    "sha256": "2f2613ee0949711ce420baf93bf175ccc54148319cd83ea3f3357566578058f2",
+    "doc_id": "a4015a3ced8311f1899647f63d267486",
+    "copy_id": "E2E288ed9a49b1e07"
+  }
+}

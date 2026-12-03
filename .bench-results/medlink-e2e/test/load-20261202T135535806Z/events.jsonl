@@ -1,0 +1,13 @@
+{"event": "steady_preparing", "at": "2026-12-02T13:55:37.478+00:00", "run_id": "7f105ab72dc6", "dataset_id": "fb850778372011f195bd2a5fbb884e34"}
+{"event": "upload_attempt", "at": "2026-12-02T13:55:37.507+00:00", "sample": "D06", "copy_id": "E2E7f105ab72dc60101"}
+{"event": "upload_duplicate", "at": "2026-12-02T13:57:58.844+00:00", "sample": "D06", "doc_id": "5a18ea08de4111f1b0da519ec896a532"}
+{"event": "reparse_prepared", "at": "2026-12-02T13:57:59.176+00:00", "sample": "D06", "pages": 96, "doc_id": "5a18ea08de4111f1b0da519ec896a532", "previous_begin_at": "2026-12-02T01:58:14"}
+{"event": "upload_attempt", "at": "2026-12-02T13:57:59.195+00:00", "sample": "D12", "copy_id": "E2E7f105ab72dc60102"}
+{"event": "staged", "at": "2026-12-02T13:58:34.986+00:00", "sample": "D12", "pages": 18, "doc_id": "770af6a2ee5811f1899647f63d267486", "copy_id": "E2E7f105ab72dc60102"}
+{"event": "upload_attempt", "at": "2026-12-02T13:58:35.320+00:00", "sample": "D20", "copy_id": "E2E7f105ab72dc60103"}
+{"event": "upload_duplicate", "at": "2026-12-02T13:59:54.854+00:00", "sample": "D20", "doc_id": "c7ee90c4b27111f199a37bd2186e5772"}
+{"event": "reparse_prepared", "at": "2026-12-02T13:59:55.169+00:00", "sample": "D20", "pages": 23, "doc_id": "c7ee90c4b27111f199a37bd2186e5772", "previous_begin_at": "2026-12-02T01:58:14"}
+{"event": "upload_attempt", "at": "2026-12-02T13:59:55.187+00:00", "sample": "D14", "copy_id": "E2E7f105ab72dc60104"}
+{"event": "upload_duplicate", "at": "2026-12-02T14:01:31.389+00:00", "sample": "D14", "doc_id": "9e2db092cecf11f1964597db3dc43626"}
+{"event": "reparse_prepared", "at": "2026-12-02T14:01:31.720+00:00", "sample": "D14", "pages": 43, "doc_id": "9e2db092cecf11f1964597db3dc43626", "previous_begin_at": "2026-12-02T01:58:14"}
+{"event": "upload_attempt", "at": "2026-12-02T14:01:31.735+00:00", "sample": "D08", "copy_id": "E2E7f105ab72dc60105"}

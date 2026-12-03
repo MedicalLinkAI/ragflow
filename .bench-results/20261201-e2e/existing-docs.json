@@ -1,0 +1,87 @@
+{
+  "D04": {
+    "doc_id": "10c44fbad9ae11f1964597db3dc43626",
+    "patient_id": "PAT-71630a34480c",
+    "sha256": "0edc0c1118398739ec563a5a37e4b94a670bf278e8fac75bfff22a63864ef983"
+  },
+  "D01": {
+    "doc_id": "120e9182df3a11f1b0da519ec896a532",
+    "patient_id": "PAT-54966e6493af",
+    "sha256": "2363e9acc51e364881afe0c158533c9541e550e064cb61c8023c32da9f287080"
+  },
+  "D11": {
+    "doc_id": "1461ccfee87911f192bec7bb49116a4f",
+    "patient_id": "PAT-2cbe9d6eb3b6",
+    "sha256": "7cdc1042236d5fe327f77e4e64893a2a4b5ac00d74dd664ab4611d2ae056cdce"
+  },
+  "D15": {
+    "doc_id": "3b750844e94e11f1bfb4cb9ad87c858b",
+    "patient_id": "PAT-73ce59dcb0dc",
+    "sha256": "41d30f9b0c529b8465559e9c7c3b89c45cac17a2bb5be3c345c2cc9bde1644ca"
+  },
+  "D05": {
+    "doc_id": "3d0bb3f8e3f211f192bec7bb49116a4f",
+    "patient_id": "PAT-8bbb1c243608",
+    "sha256": "711b51d62a19393b854a5759e328ae710fad112fed0a66cf44fc112b0b8a1a94"
+  },
+  "D03": {
+    "doc_id": "47e638f6c85f11f1964597db3dc43626",
+    "patient_id": "PAT-3030b12c109a",
+    "sha256": "946336dc80f5c5b931d3c53f8d189e3ec3affd1bdbcd67067ca1ddf6874e58b0"
+  },
+  "D16": {
+    "doc_id": "4d8de3ccdf1511f1b0da519ec896a532",
+    "patient_id": "PAT-e3d3753b1a52",
+    "sha256": "74fa4affbc2d14a6f8b192242ee709556db474f7eb424833b035dc8cf90ccef2"
+  },
+  "D06": {
+    "doc_id": "5a18ea08de4111f1b0da519ec896a532",
+    "patient_id": "PAT-d9af78c20bef",
+    "sha256": "63dd04fa2efc6f9f53c17a57ea19d234311ea40f00c5460289fce8696ab0e2fc"
+  },
+  "D19": {
+    "doc_id": "7deabca4d12611f1964597db3dc43626",
+    "patient_id": "PAT-876182b634aa",
+    "sha256": "955ffe5b9f85967d72e16eb43e39275d425155e72519b60152dc281e1a4c968b"
+  },
+  "D07": {
+    "doc_id": "83049886e64311f192bec7bb49116a4f",
+    "patient_id": "PAT-65c0c82859d6",
+    "sha256": "7aaca2b76e152b4f8ad168217cf419a8cbce2166cc63c43b8c973ad5d28d56c1"
+  },
+  "D14": {
+    "doc_id": "9e2db092cecf11f1964597db3dc43626",
+    "patient_id": "PAT-5ed9fd002c50",
+    "sha256": "6518fe4336afac4b4647f7cf50ca62c97693c35bf9df7aefad6ac61a0e806818"
+  },
+  "D17": {
+    "doc_id": "c1e1e526cec511f1964597db3dc43626",
+    "patient_id": "PAT-6008b7a1d725",
+    "sha256": "cb1dceef8600dab8e1a264ae54749f31984534508c5d5829f4e623297ff0ec0a"
+  },
+  "D20": {
+    "doc_id": "c7ee90c4b27111f199a37bd2186e5772",
+    "patient_id": "PAT-827d69184af8",
+    "sha256": "4ccb6c142b5503dc7bfc0fb1273d1197d8dee6084363795ef0d5b0b01cf17924"
+  },
+  "D18": {
+    "doc_id": "df04a0d0d36111f1964597db3dc43626",
+    "patient_id": "PAT-820f9fb1ce11",
+    "sha256": "d7720fad6f7ac4aa4c7d3a02a384c727df34e210a7bbf3aad7601aced9e68b85"
+  },
+  "D09": {
+    "doc_id": "dfcc31ccdf1411f1b0da519ec896a532",
+    "patient_id": "PAT-ca8934acd497",
+    "sha256": "41a76349a517c8251268d89fdc9cfff8b988b6751ae18399c9dfc279262fa897"
+  },
+  "D13": {
+    "doc_id": "e14a93dae95111f1bfb4cb9ad87c858b",
+    "patient_id": "PAT-610a0ba78caf",
+    "sha256": "a38e20d363df86fa31c4e4f148d77e23c5c09dafc14446783e36b0ce5370eb6f"
+  },
+  "D08": {
+    "doc_id": "fc32d7cce3c311f192bec7bb49116a4f",
+    "patient_id": "PAT-cc40700e8b2d",
+    "sha256": "bf6963a451321fea71692f796c27a31b39ad9e8bd1100cbb02edd5aa192c00bf"
+  }
+}

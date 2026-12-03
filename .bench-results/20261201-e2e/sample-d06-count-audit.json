@@ -1,0 +1,494 @@
+{
+  "baseline": {
+    "OutpatientRecord": 8,
+    "ProgressNote": 19
+  },
+  "boundary": {
+    "OutpatientRecord": 7,
+    "ProgressNote": 19
+  },
+  "outpatient_matches": [
+    {
+      "source_chunk": 1,
+      "source_pages": [
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "chars_4grams": 2015,
+      "combined_coverage": 0.9767,
+      "best": [
+        [
+          0.9757,
+          1,
+          "OutpatientRecord",
+          [
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61
+          ]
+        ],
+        [
+          0.7132,
+          2,
+          "OutpatientRecord",
+          [
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72
+          ]
+        ],
+        [
+          0.4025,
+          6,
+          "OutpatientRecord",
+          [
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ]
+        ]
+      ]
+    },
+    {
+      "source_chunk": 2,
+      "source_pages": [
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "chars_4grams": 2989,
+      "combined_coverage": 0.9659,
+      "best": [
+        [
+          0.9629,
+          1,
+          "OutpatientRecord",
+          [
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61
+          ]
+        ],
+        [
+          0.7143,
+          2,
+          "OutpatientRecord",
+          [
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72
+          ]
+        ],
+        [
+          0.4931,
+          6,
+          "OutpatientRecord",
+          [
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ]
+        ]
+      ]
+    },
+    {
+      "source_chunk": 3,
+      "source_pages": [
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72
+      ],
+      "chars_4grams": 3535,
+      "combined_coverage": 0.9627,
+      "best": [
+        [
+          0.9595,
+          2,
+          "OutpatientRecord",
+          [
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72
+          ]
+        ],
+        [
+          0.6289,
+          1,
+          "OutpatientRecord",
+          [
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61
+          ]
+        ],
+        [
+          0.4192,
+          4,
+          "OutpatientRecord",
+          [
+            76,
+            77,
+            78,
+            79,
+            80
+          ]
+        ]
+      ]
+    },
+    {
+      "source_chunk": 4,
+      "source_pages": [
+        72,
+        73,
+        74,
+        75
+      ],
+      "chars_4grams": 1076,
+      "combined_coverage": 0.908,
+      "best": [
+        [
+          0.9061,
+          3,
+          "OutpatientRecord",
+          [
+            73,
+            74,
+            75
+          ]
+        ],
+        [
+          0.4647,
+          25,
+          "ProgressNote",
+          [
+            34,
+            35,
+            36,
+            37,
+            38
+          ]
+        ],
+        [
+          0.4024,
+          16,
+          "ProgressNote",
+          [
+            8,
+            9
+          ]
+        ]
+      ]
+    },
+    {
+      "source_chunk": 5,
+      "source_pages": [
+        76,
+        77,
+        78,
+        79,
+        80
+      ],
+      "chars_4grams": 3127,
+      "combined_coverage": 0.9878,
+      "best": [
+        [
+          0.9789,
+          4,
+          "OutpatientRecord",
+          [
+            76,
+            77,
+            78,
+            79,
+            80
+          ]
+        ],
+        [
+          0.7483,
+          6,
+          "OutpatientRecord",
+          [
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ]
+        ],
+        [
+          0.7247,
+          5,
+          "OutpatientRecord",
+          [
+            81,
+            82,
+            83,
+            84,
+            85,
+            86
+          ]
+        ]
+      ]
+    },
+    {
+      "source_chunk": 6,
+      "source_pages": [
+        81,
+        82,
+        83,
+        84,
+        85,
+        86
+      ],
+      "chars_4grams": 3910,
+      "combined_coverage": 0.9916,
+      "best": [
+        [
+          0.9864,
+          5,
+          "OutpatientRecord",
+          [
+            81,
+            82,
+            83,
+            84,
+            85,
+            86
+          ]
+        ],
+        [
+          0.7499,
+          6,
+          "OutpatientRecord",
+          [
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ]
+        ],
+        [
+          0.578,
+          4,
+          "OutpatientRecord",
+          [
+            76,
+            77,
+            78,
+            79,
+            80
+          ]
+        ]
+      ]
+    },
+    {
+      "source_chunk": 7,
+      "source_pages": [
+        87,
+        88,
+        89,
+        90,
+        91,
+        92
+      ],
+      "chars_4grams": 4119,
+      "combined_coverage": 0.983,
+      "best": [
+        [
+          0.9699,
+          6,
+          "OutpatientRecord",
+          [
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ]
+        ],
+        [
+          0.7152,
+          5,
+          "OutpatientRecord",
+          [
+            81,
+            82,
+            83,
+            84,
+            85,
+            86
+          ]
+        ],
+        [
+          0.5681,
+          4,
+          "OutpatientRecord",
+          [
+            76,
+            77,
+            78,
+            79,
+            80
+          ]
+        ]
+      ]
+    },
+    {
+      "source_chunk": 8,
+      "source_pages": [
+        92,
+        93,
+        94,
+        95
+      ],
+      "chars_4grams": 1798,
+      "combined_coverage": 0.98,
+      "best": [
+        [
+          0.9778,
+          7,
+          "OutpatientRecord",
+          [
+            93,
+            94,
+            95
+          ]
+        ],
+        [
+          0.5773,
+          6,
+          "OutpatientRecord",
+          [
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ]
+        ],
+        [
+          0.5684,
+          5,
+          "OutpatientRecord",
+          [
+            81,
+            82,
+            83,
+            84,
+            85,
+            86
+          ]
+        ]
+      ]
+    }
+  ]
+}

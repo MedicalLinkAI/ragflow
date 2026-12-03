@@ -190,6 +190,7 @@ class FileService(CommonService):
     @DB.connection_context()
     def create_folder(cls, file, parent_id, name, count):
         from api.apps import current_user
+
         # Recursively create folder structure
         # Args:
         #     file: Current file object
@@ -429,7 +430,7 @@ class FileService(CommonService):
 
     @classmethod
     @DB.connection_context()
-    def upload_document(self, kb, file_objs, user_id, src="local", parent_path: str | None = None):
+    def upload_document(self, kb, file_objs, user_id, src="local", parent_path: str | None = None, *, isolate_storage: bool = False):
         root_folder = self.get_root_folder(user_id)
         pf_id = root_folder["id"]
         self.init_knowledgebase_docs(pf_id, user_id)
@@ -440,14 +441,24 @@ class FileService(CommonService):
 
         err, files = [], []
         for file in file_objs:
-            doc_id = file.id if hasattr(file, "id") else get_uuid()
+            has_explicit_id = hasattr(file, "id")
+            use_isolated_storage = isolate_storage and not parent_path and not has_explicit_id
+            doc_id = file.id if has_explicit_id else get_uuid()
             e, doc = DocumentService.get_by_id(doc_id)
+            if use_isolated_storage and e:
+                for _ in range(8):
+                    doc_id = get_uuid()
+                    e, doc = DocumentService.get_by_id(doc_id)
+                    if not e:
+                        break
+                else:
+                    err.append(f"{file.filename}: Failed to allocate a new document ID.")
+                    continue
             if e:
                 try:
                     if str(doc.kb_id) != str(kb.id):
                         logging.warning(
-                            "Existing document id collision detected for %s: belongs to kb_id=%s, incoming kb_id=%s. "
-                            "Skipping update to avoid cross-KB overwrite.",
+                            "Existing document id collision detected for %s: belongs to kb_id=%s, incoming kb_id=%s. Skipping update to avoid cross-KB overwrite.",
                             doc_id,
                             doc.kb_id,
                             kb.id,
@@ -471,12 +482,17 @@ class FileService(CommonService):
                 continue
             try:
                 DocumentService.check_doc_health(kb.tenant_id, file.filename)
-                filename = duplicate_name(DocumentService.query, name=file.filename, kb_id=kb.id)
+                filename = file.filename
+                if not use_isolated_storage:
+                    filename = duplicate_name(DocumentService.query, name=filename, kb_id=kb.id)
                 filetype = filename_type(filename)
                 if filetype == FileType.OTHER.value:
                     raise RuntimeError("This type of file has not been supported yet!")
 
-                location = filename if not safe_parent_path else f"{safe_parent_path}/{filename}"
+                if use_isolated_storage:
+                    location = f"_sdk_documents/{doc_id}"
+                else:
+                    location = filename if not safe_parent_path else f"{safe_parent_path}/{filename}"
                 while settings.STORAGE_IMPL.obj_exist(kb.id, location):
                     location += "_"
 
@@ -484,7 +500,6 @@ class FileService(CommonService):
                 if filetype == FileType.PDF.value:
                     blob = read_potential_broken_pdf(blob)
                 settings.STORAGE_IMPL.put(kb.id, location, blob)
-
 
                 img = thumbnail_img(filename, blob)
                 thumbnail_location = ""
@@ -625,7 +640,7 @@ class FileService(CommonService):
         return errors
 
     @staticmethod
-    def upload_info(user_id, file, url: str|None=None):
+    def upload_info(user_id, file, url: str | None = None):
         def structured(filename, filetype, blob, content_type):
             nonlocal user_id
             if filetype == FileType.PDF.value:
@@ -642,37 +657,24 @@ class FileService(CommonService):
                 "mime_type": content_type,
                 "created_by": user_id,
                 "created_at": time.time(),
-                "preview_url": None
+                "preview_url": None,
             }
 
         if url:
-            from crawl4ai import (
-                AsyncWebCrawler,
-                BrowserConfig,
-                CrawlerRunConfig,
-                DefaultMarkdownGenerator,
-                PruningContentFilter,
-                CrawlResult
-            )
+            from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, DefaultMarkdownGenerator, PruningContentFilter, CrawlResult
+
             filename = re.sub(r"\?.*", "", url.split("/")[-1])
+
             async def adownload():
                 browser_config = BrowserConfig(
                     headless=True,
                     verbose=False,
                 )
                 async with AsyncWebCrawler(config=browser_config) as crawler:
-                    crawler_config = CrawlerRunConfig(
-                        markdown_generator=DefaultMarkdownGenerator(
-                            content_filter=PruningContentFilter()
-                        ),
-                        pdf=True,
-                        screenshot=False
-                    )
-                    result: CrawlResult = await crawler.arun(
-                        url=url,
-                        config=crawler_config
-                    )
+                    crawler_config = CrawlerRunConfig(markdown_generator=DefaultMarkdownGenerator(content_filter=PruningContentFilter()), pdf=True, screenshot=False)
+                    result: CrawlResult = await crawler.arun(url=url, config=crawler_config)
                     return result
+
             page = asyncio.run(adownload())
             if page.pdf:
                 if filename.split(".")[-1].lower() != "pdf":
@@ -687,22 +689,23 @@ class FileService(CommonService):
     @staticmethod
     def get_files(files: Union[None, list[dict]], raw: bool = False, layout_recognize: str = None) -> Union[list[str], tuple[list[str], list[dict]]]:
         if not files:
-            return  []
+            return []
+
         def image_to_base64(file):
-            return "data:{};base64,{}".format(file["mime_type"],
-                                        base64.b64encode(FileService.get_blob(file["created_by"], file["id"])).decode("utf-8"))
+            return "data:{};base64,{}".format(file["mime_type"], base64.b64encode(FileService.get_blob(file["created_by"], file["id"])).decode("utf-8"))
+
         exe = ThreadPoolExecutor(max_workers=5)
         threads = []
         imgs = []
         for file in files:
-            if file["mime_type"].find("image") >=0:
+            if file["mime_type"].find("image") >= 0:
                 if raw:
                     imgs.append(FileService.get_blob(file["created_by"], file["id"]))
                 else:
                     threads.append(exe.submit(image_to_base64, file))
                 continue
             threads.append(exe.submit(FileService.parse, file["name"], FileService.get_blob(file["created_by"], file["id"]), True, file["created_by"], layout_recognize))
-    
+
         if raw:
             return [th.result() for th in threads], imgs
         else:

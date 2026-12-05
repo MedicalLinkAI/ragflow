@@ -1,15 +1,21 @@
-"""Measure MedLinkAI end-to-end PDF latency under continuous load.
+"""Probe MedLinkAI throughput against a target of 800 pages per 25 minutes.
 
 Requires Python 3.11+, requests and PyMuPDF. Use --pdf-dir when running a
 copy of this script outside the repository.
 
+The sweep continues through every planned level. Only deliveries observed within
+a full measurement window count toward that window. Use audit with the existing
+worker logs to verify pages before claiming full delivery.
+
   python benchmark_e2e_steady_expanded_testenv.py plan --pdf-dir ./samples
-  python benchmark_e2e_steady_expanded_testenv.py run --pdf-dir ./samples --levels 10 11
+  python benchmark_e2e_steady_expanded_testenv.py run --pdf-dir ./samples
+  python benchmark_e2e_steady_expanded_testenv.py audit --out ./result --worker-log "./logs/task_executor*.log*"
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import math
@@ -19,10 +25,11 @@ import re
 import shutil
 import threading
 import time
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
+from glob import glob
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
@@ -37,11 +44,18 @@ DEFAULT_DATASET_ID = "fb850778372011f195bd2a5fbb884e34"
 LABEL = "test-expanded"
 WINDOW_SECONDS = 25 * 60
 SLA_SECONDS = 25 * 60
+DEFAULT_TARGET_PAGES = 800
+PROBE_LEVELS = (10, 14, 17, 20, 24, 28, 32)
 MAX_DOCUMENTS = 32
 CASE_NAME = re.compile(r"-(男|女)-(\d+)岁-(.+?)(?:\s*\(\d+\))?$")
 ILLNESS_FIELDS = {f"illness_{field}_l{level}" for level in range(1, 4) for field in ("code", "label")}
 FINAL_RUNS = {"DONE", "FAIL", "CANCEL"}
 UNVERIFIED = {"not_drained", "new_run_unverified", "observation_incomplete", "unverified_submission"}
+LOG_STAMP = re.compile(rb"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3})\s+(?:DEBUG|INFO|WARNING|ERROR|CRITICAL)\s+\d+\b")
+LOG_ID = re.compile(rb"\bdoc=([a-f0-9]{8}) task=([a-f0-9]{8})\b")
+PAGE_RESULT = re.compile(rb"\bpage=(\d+) [a-z_]+: (\d+) sections\b")
+PAGE_SKIPPED = re.compile(rb"\bpage=(\d+) extraction failed, skipping page\b")
+PARSER_DONE = re.compile(rb"\bparse_pdf done: \d+ sections from (\d+) pages\b")
 CLINICAL_KEY_TO_TYPE: dict[str, str] = {
     "outpatients": "OutpatientRecord",
     "admission_records": "AdmissionRecord",
@@ -61,6 +75,15 @@ class Sample:
     path: Path
     pages: int
     sha256: str
+
+
+@dataclass
+class PageEvidence:
+    first: datetime
+    last: datetime
+    pages: set[int] = field(default_factory=set)
+    gaps: set[int] = field(default_factory=set)
+    total: set[int] = field(default_factory=set)
 
 
 @dataclass(frozen=True)
@@ -589,34 +612,197 @@ def summarize_latency(rows):
     }
 
 
-def write_latency_summary(out):
+def parse_timestamp(value, log_tz):
+    stamp = datetime.fromisoformat(value)
+    return stamp if stamp.tzinfo else stamp.replace(tzinfo=log_tz)
+
+
+def load_page_evidence(patterns, rows, offset):
+    paths = set()
+    for pattern in patterns:
+        matches = {Path(item) for item in glob(str(pattern)) if Path(item).is_file()}
+        if not matches:
+            raise ValueError(f"未找到 worker 日志 {pattern}")
+        paths.update(matches)
+    evidence = defaultdict(dict)
+    ready_rows = [row for row in rows if row["patient_verified"] and row.get("server_process_begin_at")]
+    if not ready_rows:
+        return evidence
+    wanted = {row["doc_id"][:8].encode() for row in ready_rows}
+    first = min(parse_timestamp(row["server_process_begin_at"], offset) for row in ready_rows)
+    last = max(datetime.fromisoformat(row["sent_at"]) + timedelta(seconds=row["observed_ready_seconds"]) for row in ready_rows)
+    for path in sorted(paths):
+        open_log = gzip.open if path.suffix == ".gz" else open
+        with open_log(path, "rb") as stream:
+            for line in stream:
+                identity = LOG_ID.search(line)
+                if not identity or identity[1] not in wanted:
+                    continue
+                result = PAGE_RESULT.search(line) or PAGE_SKIPPED.search(line) or PARSER_DONE.search(line)
+                stamp = LOG_STAMP.match(line)
+                if not result or not stamp:
+                    continue
+                when = parse_timestamp(stamp[1].decode().replace(",", "."), offset)
+                if not first <= when <= last:
+                    continue
+                tasks = evidence[identity[1].decode()]
+                task = tasks.setdefault(identity[2].decode(), PageEvidence(when, when))
+                task.first = min(task.first, when)
+                task.last = max(task.last, when)
+                page_or_total = int(result[1])
+                if result.re is PARSER_DONE:
+                    task.total.add(page_or_total)
+                elif result.re is PAGE_SKIPPED or int(result[2]) == 0:
+                    task.gaps.add(page_or_total)
+                else:
+                    task.pages.add(page_or_total)
+    return evidence
+
+
+def page_coverage(row, evidence, offset):
+    if not row["patient_verified"]:
+        return "no_business_result"
+    if not row.get("server_process_begin_at"):
+        return "unverified"
+    start = parse_timestamp(row["server_process_begin_at"], offset)
+    ready = datetime.fromisoformat(row["sent_at"]) + timedelta(seconds=row["observed_ready_seconds"])
+    candidates = [task for task in evidence.get(row["doc_id"][:8], {}).values() if start <= task.first <= task.last <= ready]
+    if len(candidates) != 1:
+        return "unverified"
+    task = candidates[0]
+    expected = row["pages"]
+    if task.gaps:
+        return "page_gap"
+    return "complete" if task.total == {expected} and task.pages == set(range(1, expected + 1)) else "unverified"
+
+
+def delivery_counts(rows):
+    statuses = Counter()
+    for row in rows:
+        statuses[row.get("page_coverage", "unverified")] += row["pages"]
+    return {
+        "api_ready_documents": len(rows),
+        "api_ready_pages": sum(statuses.values()),
+        "verified_complete_pages": statuses["complete"],
+        "known_incomplete_document_pages": statuses["page_gap"],
+        "unverified_document_pages": statuses["unverified"],
+        "possible_complete_pages": statuses["complete"] + statuses["unverified"],
+    }
+
+
+def summarize_level(level, rows, window_seconds, windows_per_level, target):
+    start = level["measurement_start_offset_seconds"]
+    end = start + level["windows_finished"] * window_seconds
+    ready = [row for row in rows if row["ready_offset_seconds"] is not None]
+    windows = []
+    for index in range(level["windows_finished"]):
+        lower = start + index * window_seconds
+        upper = lower + window_seconds
+        delivered = [row for row in ready if lower <= row["ready_offset_seconds"] < upper]
+        windows.append({"window": index + 1, "start_offset_seconds": lower, "end_offset_seconds": upper, **delivery_counts(delivered)})
+
+    complete = level["stop_reason"] == "measurement_finished" and len(windows) == windows_per_level
+    target_status = api_status = "incomplete"
+    if complete:
+        api_status = "met" if all(window["api_ready_pages"] >= target for window in windows) else "not_met"
+        if all(window["verified_complete_pages"] >= target for window in windows):
+            target_status = "met"
+        elif any(window["possible_complete_pages"] < target for window in windows):
+            target_status = "not_met"
+        else:
+            target_status = "unverified_page_coverage"
+
+    measured = [row for row in rows if start <= row["submitted_offset_seconds"] < end]
+    return {
+        **level,
+        "measurement_complete": complete,
+        "target_status": target_status,
+        "api_target_status": api_status,
+        "windows": windows,
+        "warmup_deliveries": delivery_counts([row for row in ready if row["ready_offset_seconds"] < start]),
+        "drain_deliveries": delivery_counts([row for row in ready if row["ready_offset_seconds"] >= level["measurement_end_offset_seconds"]]),
+        "recorded_documents_in_full_windows": len(measured),
+        "outcomes_of_submissions_in_full_windows": dict(Counter(row["outcome"] for row in measured)),
+        "api_latency_of_submissions_in_full_windows": summarize_latency(measured),
+    }
+
+
+def best_throughput(levels, field):
+    results = []
+    for level in levels:
+        pages = [window[field] for window in level["windows"]]
+        results.append(
+            {
+                "level": level["level"],
+                "mean_pages_per_25m": sum(pages) / len(pages),
+                "min_pages_per_25m": min(pages),
+                "peak_pages_per_25m": max(pages),
+            }
+        )
+    if not results:
+        return None
+    best = max(results, key=lambda result: (result["mean_pages_per_25m"], result["min_pages_per_25m"], -result["level"]))
+    highest = max(results, key=lambda result: result["level"])
+    return {**best, "highest_tested_level": highest["level"], "also_observed_at_highest_tested_level": highest["mean_pages_per_25m"] == best["mean_pages_per_25m"]}
+
+
+def write_throughput_summary(out, worker_logs=(), log_offset=None):
     metadata = json.loads((out / "run.json").read_text(encoding="utf-8"))
     with (out / "events.jsonl").open(encoding="utf-8") as stream:
         events = [row for line in stream if (row := json.loads(line))["event"] == "steady_document_result"]
-    summary = {**metadata, "levels": []}
-    for level in metadata["levels"]:
-        start = level["measurement_start_offset_seconds"]
-        end = start + level["windows_finished"] * metadata["window_seconds"]
-        measured = [row for row in events if row["level"] == level["level"] and start <= row["submitted_offset_seconds"] < end]
-        latency = summarize_latency(measured)
-        summary["levels"].append(
-            {
-                **level,
-                "recorded_documents_in_full_windows": len(measured),
-                "outcomes_of_submissions_in_full_windows": dict(Counter(row["outcome"] for row in measured)),
-                "api_latency_of_submissions_in_full_windows": latency,
-            }
-        )
-        label = f"{metadata['label']} · {level['level']} 份在途 · API 可查 {latency['documents']}/{len(measured)}"
-        if latency["documents"]:
-            print(
-                f"{label} · P50 {latency['p50_seconds']:.1f}s · P95 {latency['p95_seconds']:.1f}s · 最慢 {latency['max_seconds']:.1f}s",
-                flush=True,
-            )
-        else:
-            print(f"{label} · 无可汇总的端到端耗时", flush=True)
+    evidence = load_page_evidence(worker_logs, events, log_offset) if worker_logs else {}
+    rows_by_level = defaultdict(list)
+    for row in events:
+        row["page_coverage"] = page_coverage(row, evidence, log_offset) if worker_logs else "unverified"
+        rows_by_level[row["level"]].append(row)
+    target = metadata.get("target_pages_per_25m", DEFAULT_TARGET_PAGES)
+    levels = [summarize_level(level, rows_by_level[level["level"]], metadata["window_seconds"], metadata["windows_per_level"], target) for level in metadata["levels"]]
+    completed = [level for level in levels if level["measurement_complete"]]
+    complete_sweep = len(completed) == len(metadata["requested_levels"])
+    met_levels = [level["level"] for level in completed if level["target_status"] == "met"]
+    api_met_levels = [level["level"] for level in completed if level["api_target_status"] == "met"]
+    if met_levels:
+        target_status = "met"
+    elif not complete_sweep:
+        target_status = "incomplete_sweep"
+    elif any(level["target_status"] == "unverified_page_coverage" for level in completed):
+        target_status = "unverified_page_coverage"
+    else:
+        target_status = "not_met_in_tested_levels"
+    summary = {
+        **metadata,
+        "target_pages_per_25m": target,
+        "target_rule": "each_full_measurement_window_in_a_completed_level",
+        "page_coverage_audited": bool(worker_logs),
+        "complete_sweep": complete_sweep,
+        "target_status": target_status,
+        "target_met_levels": met_levels,
+        "api_target_met_levels": api_met_levels,
+        "best_observed_api_throughput": best_throughput(completed, "api_ready_pages"),
+        "best_verified_complete_throughput_lower_bound": best_throughput(completed, "verified_complete_pages") if worker_logs else None,
+        "max_possible_complete_throughput": best_throughput(completed, "possible_complete_pages"),
+        "levels": levels,
+    }
     write_json(out / "summary.json", summary)
     return summary
+
+
+def print_throughput(summary):
+    for level in summary["levels"]:
+        api_pages = [window["api_ready_pages"] for window in level["windows"]]
+        verified = [window["verified_complete_pages"] for window in level["windows"]]
+        coverage = f" · 完整交付已核验 {verified}" if summary["page_coverage_audited"] else ""
+        print(f"{level['level']} 份在途 · 每窗 API 可查页数 {api_pages}{coverage} · {level['stop_reason']}", flush=True)
+    target_message = {
+        "met": "已核验达标",
+        "not_met_in_tested_levels": "完整档位均未达到目标",
+        "unverified_page_coverage": "部分档位 API 可查页数达标，待核验逐页完整性",
+        "incomplete_sweep": "档位探测未完成",
+    }[summary["target_status"]]
+    print(f"目标 {summary['target_pages_per_25m']} 页/25 分钟 · {target_message}", flush=True)
+    for label, key in (("API 可查", "best_observed_api_throughput"), ("完整交付核验下界", "best_verified_complete_throughput_lower_bound")):
+        if best := summary[key]:
+            print(f"{label}最高实测档 {best['level']} 份在途 · 平均 {best['mean_pages_per_25m']:.1f} 页/25 分钟", flush=True)
 
 
 def execute(args, samples, plan):
@@ -658,24 +844,31 @@ def execute(args, samples, plan):
             write_json(args.out / "run.json", metadata)
             if result["stop_reason"] != "measurement_finished":
                 return 1
+            write_throughput_summary(args.out)
     finally:
-        write_latency_summary(args.out)
+        print_throughput(write_throughput_summary(args.out))
     return 0
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="MedLinkAI 扩容后文档解析端到端耗时压测")
+    parser = argparse.ArgumentParser(description="MedLinkAI 扩容后探测每 25 分钟文档解析交付页数")
     commands = parser.add_subparsers(dest="mode", required=True)
     plan_parser = commands.add_parser("plan", help="仅检查本地样本及档位")
     check_parser = commands.add_parser("check", help="只读检查目标知识库与鉴权")
     run_parser = commands.add_parser("run", help="预上传独立副本并执行压测")
+    audit_parser = commands.add_parser("audit", help="离线使用已有 worker 日志核验完整交付页数")
+    audit_parser.add_argument("--out", type=Path, required=True, help="已有本脚本压测结果目录")
+    audit_parser.add_argument("--worker-log", action="append", required=True, metavar="GLOB", help="本地 worker 日志路径或通配符，可重复，支持 .gz")
+    audit_parser.add_argument("--log-utc-offset", default="+08:00", help="worker 日志和服务端无时区时间的 UTC 偏移（默认 %(default)s）")
     run_parser.add_argument("--out", type=Path)
     for cmd in (plan_parser, check_parser, run_parser):
         cmd.add_argument("--base", default=DEFAULT_BASE, help="MedLinkAI HTTP(S) 根地址（默认 %(default)s）")
         cmd.add_argument("--dataset-id", default=DEFAULT_DATASET_ID, help="目标环境的压测知识库 ID（默认 %(default)s）")
     for cmd in (plan_parser, run_parser):
         cmd.add_argument("--pdf-dir", type=Path, default=DEFAULT_PDF_DIR)
-        cmd.add_argument("--levels", type=int, nargs="+", default=[10, 11], help="按顺序执行的在途文档数（默认 %(default)s）")
+        cmd.add_argument("--levels", type=int, nargs="+", help="自定义在途文档数阶梯，按给定顺序全部测完")
+        cmd.add_argument("--max-level", type=int, help="档位上限，默认取独立 PDF 数和 32 的较小值")
+        cmd.add_argument("--target-pages", type=int, default=DEFAULT_TARGET_PAGES, help="每个完整 25 分钟窗口的交付目标（默认 %(default)s）")
         cmd.add_argument("--copies", type=int, default=1, help="新样本最多预上传的独立轮转文档数（默认 %(default)s）")
         cmd.add_argument("--seed", type=int, default=42)
         cmd.add_argument("--warmup-minutes", type=float, default=25)
@@ -687,6 +880,12 @@ def main(argv=None):
     run_parser.add_argument("--job-timeout-minutes", type=float, default=90)
     args = parser.parse_args(argv)
     try:
+        if args.mode == "audit":
+            if not re.fullmatch(r"[+-](?:0\d|1[0-4]):[0-5]\d", args.log_utc_offset):
+                raise ValueError("--log-utc-offset 应为 +08:00 或 +00:00 等格式")
+            offset = datetime.fromisoformat(f"2000-01-01T00:00:00{args.log_utc_offset}").tzinfo
+            print_throughput(write_throughput_summary(args.out, args.worker_log, offset))
+            return 0
         args.base = args.base.rstrip("/")
         parsed = urlsplit(args.base)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username is not None or parsed.path or parsed.query or parsed.fragment:
@@ -700,12 +899,22 @@ def main(argv=None):
         samples = ordered_samples(load_samples(args.pdf_dir), args.seed)
         if not 1 <= args.copies <= 10 or not 1 <= args.windows <= 20 or not math.isfinite(args.warmup_minutes) or args.warmup_minutes < 0:
             raise ValueError("请设置有效的副本数、预热时长和计量窗口数")
-        if len(set(args.levels)) != len(args.levels) or any(not 1 <= level <= min(MAX_DOCUMENTS, len(samples)) for level in args.levels):
-            raise ValueError(f"并发档位需互异且在 1–{min(MAX_DOCUMENTS, len(samples))} 之间")
+        if args.target_pages < 1:
+            raise ValueError("--target-pages 必须为正整数")
+        supported_level = min(MAX_DOCUMENTS, len(samples))
+        max_level = supported_level if args.max_level is None else args.max_level
+        if not 1 <= max_level <= supported_level:
+            raise ValueError(f"--max-level 必须在 1–{supported_level} 之间；更高档位需要更多独立 PDF（最多 {MAX_DOCUMENTS} 份在途）")
+        if args.levels is None:
+            args.levels = [level for level in PROBE_LEVELS if level < max_level] + [max_level]
+        if len(set(args.levels)) != len(args.levels) or any(not 1 <= level <= max_level for level in args.levels):
+            raise ValueError(f"并发档位需互异且在 1–{max_level} 之间")
         plan = {
             "seed": args.seed,
             "copies_per_sample": args.copies,
             "requested_levels": args.levels,
+            "level_limit": max_level,
+            "target_pages_per_25m": args.target_pages,
             "warmup_minutes": args.warmup_minutes,
             "window_seconds": WINDOW_SECONDS,
             "windows_per_level": args.windows,

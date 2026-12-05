@@ -5,7 +5,8 @@ copy of this script outside the repository.
 
 The sweep continues through every planned level. Only deliveries observed within
 a full measurement window count toward that window. Use audit with the existing
-worker logs to verify pages before claiming full delivery.
+worker logs to verify pages before claiming full delivery. The default target
+is an average of 800 pages across three 25-minute measurement windows.
 
   python benchmark_e2e_steady_expanded_testenv.py plan --pdf-dir ./samples
   python benchmark_e2e_steady_expanded_testenv.py run --pdf-dir ./samples
@@ -701,13 +702,17 @@ def summarize_level(level, rows, window_seconds, windows_per_level, target):
         delivered = [row for row in ready if lower <= row["ready_offset_seconds"] < upper]
         windows.append({"window": index + 1, "start_offset_seconds": lower, "end_offset_seconds": upper, **delivery_counts(delivered)})
 
+    api_pages = sum(window["api_ready_pages"] for window in windows)
+    verified_pages = sum(window["verified_complete_pages"] for window in windows)
+    possible_pages = sum(window["possible_complete_pages"] for window in windows)
     complete = level["stop_reason"] == "measurement_finished" and len(windows) == windows_per_level
     target_status = api_status = "incomplete"
     if complete:
-        api_status = "met" if all(window["api_ready_pages"] >= target for window in windows) else "not_met"
-        if all(window["verified_complete_pages"] >= target for window in windows):
+        target_total = target * windows_per_level
+        api_status = "met" if api_pages >= target_total else "not_met"
+        if verified_pages >= target_total:
             target_status = "met"
-        elif any(window["possible_complete_pages"] < target for window in windows):
+        elif possible_pages < target_total:
             target_status = "not_met"
         else:
             target_status = "unverified_page_coverage"
@@ -719,6 +724,9 @@ def summarize_level(level, rows, window_seconds, windows_per_level, target):
         "target_status": target_status,
         "api_target_status": api_status,
         "windows": windows,
+        "mean_api_ready_pages_per_25m": api_pages / len(windows) if windows else None,
+        "mean_verified_complete_pages_per_25m": verified_pages / len(windows) if windows else None,
+        "mean_possible_complete_pages_per_25m": possible_pages / len(windows) if windows else None,
         "warmup_deliveries": delivery_counts([row for row in ready if row["ready_offset_seconds"] < start]),
         "drain_deliveries": delivery_counts([row for row in ready if row["ready_offset_seconds"] >= level["measurement_end_offset_seconds"]]),
         "recorded_documents_in_full_windows": len(measured),
@@ -772,7 +780,7 @@ def write_throughput_summary(out, worker_logs=(), log_offset=None):
     summary = {
         **metadata,
         "target_pages_per_25m": target,
-        "target_rule": "each_full_measurement_window_in_a_completed_level",
+        "target_rule": "mean_of_full_measurement_windows_in_a_completed_level",
         "page_coverage_audited": bool(worker_logs),
         "complete_sweep": complete_sweep,
         "target_status": target_status,
@@ -792,14 +800,17 @@ def print_throughput(summary):
         api_pages = [window["api_ready_pages"] for window in level["windows"]]
         verified = [window["verified_complete_pages"] for window in level["windows"]]
         coverage = f" · 完整交付已核验 {verified}" if summary["page_coverage_audited"] else ""
-        print(f"{level['level']} 份在途 · 每窗 API 可查页数 {api_pages}{coverage} · {level['stop_reason']}", flush=True)
+        api_mean = f" · API 平均 {level['mean_api_ready_pages_per_25m']:.2f}" if api_pages else ""
+        if coverage and verified:
+            coverage += f" · 已核验平均 {level['mean_verified_complete_pages_per_25m']:.2f}"
+        print(f"{level['level']} 份在途 · 每窗 API 可查页数 {api_pages}{api_mean}{coverage} · {level['stop_reason']}", flush=True)
     target_message = {
         "met": "已核验达标",
         "not_met_in_tested_levels": "完整档位均未达到目标",
-        "unverified_page_coverage": "部分档位 API 可查页数达标，待核验逐页完整性",
+        "unverified_page_coverage": "部分档位 API 平均可查页数达标，待核验逐页完整性",
         "incomplete_sweep": "档位探测未完成",
     }[summary["target_status"]]
-    print(f"目标 {summary['target_pages_per_25m']} 页/25 分钟 · {target_message}", flush=True)
+    print(f"平均交付目标 {summary['target_pages_per_25m']} 页/25 分钟 · {target_message}", flush=True)
     for label, key in (("API 可查", "best_observed_api_throughput"), ("完整交付核验下界", "best_verified_complete_throughput_lower_bound")):
         if best := summary[key]:
             print(f"{label}最高实测档 {best['level']} 份在途 · 平均 {best['mean_pages_per_25m']:.1f} 页/25 分钟", flush=True)
@@ -868,7 +879,7 @@ def main(argv=None):
         cmd.add_argument("--pdf-dir", type=Path, default=DEFAULT_PDF_DIR)
         cmd.add_argument("--levels", type=int, nargs="+", help="自定义在途文档数阶梯，按给定顺序全部测完")
         cmd.add_argument("--max-level", type=int, help="档位上限，默认取独立 PDF 数和 32 的较小值")
-        cmd.add_argument("--target-pages", type=int, default=DEFAULT_TARGET_PAGES, help="每个完整 25 分钟窗口的交付目标（默认 %(default)s）")
+        cmd.add_argument("--target-pages", type=int, default=DEFAULT_TARGET_PAGES, help="全部计量窗口的平均交付目标，单位为页/25 分钟（默认 %(default)s）")
         cmd.add_argument("--copies", type=int, default=1, help="新样本最多预上传的独立轮转文档数（默认 %(default)s）")
         cmd.add_argument("--seed", type=int, default=42)
         cmd.add_argument("--warmup-minutes", type=float, default=25)

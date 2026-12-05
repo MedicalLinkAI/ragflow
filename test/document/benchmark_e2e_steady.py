@@ -52,9 +52,6 @@ class Target:
     dataset_id: str
     verification: str = "worker_logs"
     windows_per_level: int = 2
-    levels: tuple[int, ...] = (15, 20)
-    copies_per_sample: int = 2
-    allow_target_override: bool = False
 
 
 @dataclass
@@ -279,16 +276,6 @@ def delivery_counts(rows, verification):
     }
 
 
-def summarize_latency(rows):
-    latency = sorted(row["ready_offset_seconds"] - row["submitted_offset_seconds"] for row in rows if row["ready_offset_seconds"] is not None)
-    return {
-        "documents": len(latency),
-        "p50_seconds": latency[math.ceil(len(latency) * 0.50) - 1] if latency else None,
-        "p95_seconds": latency[math.ceil(len(latency) * 0.95) - 1] if latency else None,
-        "max_seconds": latency[-1] if latency else None,
-    }
-
-
 def summarize_level(level, rows, window_seconds, verification="worker_logs"):
     rows = [row for row in rows if row["level"] == level["level"]]
     ready = [row for row in rows if row["ready_offset_seconds"] is not None]
@@ -315,13 +302,19 @@ def summarize_level(level, rows, window_seconds, verification="worker_logs"):
     on_time = sum(row["outcome"] == "pass" for row in qualified)
     late = sum(row["outcome"] == "late" for row in qualified)
     unknown = sum(row.get("page_coverage") == "unverified" or row["outcome"] in UNVERIFIED | {"deadline_unverified"} for row in timed)
+    latency = sorted(row["ready_offset_seconds"] - row["submitted_offset_seconds"] for row in timed if row["ready_offset_seconds"] is not None)
     complete_run = level["stop_reason"] == "measurement_finished" and bool(windows)
     summary = {
         **level,
         "windows": windows,
         "mean_api_ready_pages_per_25m": sum(window["api_ready_pages"] for window in windows) / len(windows) if complete_run else None,
         "after_last_full_window": delivery_counts([row for row in ready if row["ready_offset_seconds"] >= end], verification),
-        "api_latency_of_submissions_in_full_windows": summarize_latency(timed),
+        "api_latency_of_submissions_in_full_windows": {
+            "documents": len(latency),
+            "p50_seconds": latency[math.ceil(len(latency) * 0.50) - 1] if latency else None,
+            "p95_seconds": latency[math.ceil(len(latency) * 0.95) - 1] if latency else None,
+            "max_seconds": latency[-1] if latency else None,
+        },
         "sla_of_submissions_in_full_windows": {
             "documents": len(timed),
             "confirmed_on_time": on_time,
@@ -338,16 +331,11 @@ def summarize_level(level, rows, window_seconds, verification="worker_logs"):
     return summary
 
 
-def read_run_results(out):
+def write_summary(out, patterns=(), log_utc_offset="+08:00"):
     metadata = json.loads((out / "run.json").read_text(encoding="utf-8"))
+    verification = metadata.get("verification", "worker_logs")
     with (out / "events.jsonl").open(encoding="utf-8") as stream:
         events = [row for line in stream if (row := json.loads(line))["event"] == "steady_document_result"]
-    return metadata, events
-
-
-def write_summary(out, patterns=(), log_utc_offset="+08:00"):
-    metadata, events = read_run_results(out)
-    verification = metadata.get("verification", "worker_logs")
     if verification == "worker_logs":
         offset = datetime.fromisoformat(f"2000-01-01T00:00:00{log_utc_offset}").tzinfo
         evidence = load_page_evidence(patterns, events, offset)
@@ -365,7 +353,7 @@ def write_summary(out, patterns=(), log_utc_offset="+08:00"):
     return summary
 
 
-def execute(args, samples, plan, *, report=write_summary):
+def execute(args, samples, plan):
     args.out.mkdir(parents=True, exist_ok=False)
     lock = threading.Lock()
 
@@ -417,7 +405,7 @@ def execute(args, samples, plan, *, report=write_summary):
         if args.verification == "worker_logs":
             metadata["model_sample_peaks"] = peaks
         write_json(args.out / "run.json", metadata)
-        report(args.out)
+        write_summary(args.out)
     if args.verification == "worker_logs":
         if args.worker_log:
             write_summary(args.out, args.worker_log, args.log_utc_offset)
@@ -426,7 +414,7 @@ def execute(args, samples, plan, *, report=write_summary):
     return 0 if all(level["stop_reason"] == "measurement_finished" for level in metadata["levels"]) else 1
 
 
-def main(target: Target | None = None, argv: list[str] | None = None, *, report=write_summary):
+def main(target: Target | None = None, argv: list[str] | None = None):
     verification = target.verification if target else "worker_logs"
     description = __doc__ if target is None else f"MedLinkAI {target.label} · {target.base} · dataset {target.dataset_id} · {verification}"
     parser = argparse.ArgumentParser(description=description)
@@ -445,8 +433,8 @@ def main(target: Target | None = None, argv: list[str] | None = None, *, report=
         run_parser.add_argument("--metrics", action="append", default=[], metavar="NAME=METRICS_URL")
     for cmd in (plan_parser, run_parser):
         cmd.add_argument("--pdf-dir", type=Path, default=DEFAULT_PDF_DIR)
-        cmd.add_argument("--levels", type=int, nargs="+", default=list(target.levels) if target else [15, 20], help="按顺序执行的在途文档数（默认 %(default)s）")
-        cmd.add_argument("--copies", type=int, default=target.copies_per_sample if target else 2, help="新样本最多预上传的独立轮转文档数（默认 %(default)s）")
+        cmd.add_argument("--levels", type=int, nargs="+", default=[15, 20])
+        cmd.add_argument("--copies", type=int, default=2, help="新样本最多预上传的独立轮转文档数")
         cmd.add_argument("--seed", type=int, default=42)
         cmd.add_argument("--warmup-minutes", type=float, default=25)
         cmd.add_argument("--windows", type=int, default=target.windows_per_level if target else 2, help="每档连续计量的 25 分钟窗口数（默认 %(default)s）")
@@ -456,11 +444,8 @@ def main(target: Target | None = None, argv: list[str] | None = None, *, report=
             cmd.add_argument("--base", required=True, help="MedLinkAI HTTP(S) 根地址")
             cmd.add_argument("--dataset-id", required=True, help="目标环境的压测知识库 ID")
     else:
-        for cmd in (plan_parser, run_parser, check_parser):
+        for cmd in (run_parser, check_parser):
             cmd.set_defaults(label=target.label, base=target.base, dataset_id=target.dataset_id)
-            if target.allow_target_override:
-                cmd.add_argument("--base", help="MedLinkAI HTTP(S) 根地址（默认 %(default)s）")
-                cmd.add_argument("--dataset-id", help="目标环境的压测知识库 ID（默认 %(default)s）")
     run_parser.add_argument("--start-at", help="两环境可共用的首档开始时间，ISO 8601 格式且包含时区")
     run_parser.add_argument("--case-profiles", type=Path)
     run_parser.add_argument("--existing-docs", type=Path, help="已核对的专用压测副本映射，命中样本直接重解析")
@@ -473,7 +458,7 @@ def main(target: Target | None = None, argv: list[str] | None = None, *, report=
         if args.mode == "audit":
             write_summary(args.out, args.worker_log, args.log_utc_offset)
             return 0
-        if args.mode in ("run", "check") or target is not None:
+        if args.mode in ("run", "check"):
             args.base = args.base.rstrip("/")
             if http_url(args.base).path or not re.fullmatch(r"[\w-]+", args.dataset_id):
                 raise ValueError("--base 必须为根地址，--dataset-id 必须为知识库 ID")
@@ -497,7 +482,7 @@ def main(target: Target | None = None, argv: list[str] | None = None, *, report=
         }
         if args.mode == "plan":
             if target:
-                plan["target"] = {"label": args.label, "base": args.base, "dataset_id": args.dataset_id, "verification": verification}
+                plan["target"] = {"label": target.label, "base": target.base, "dataset_id": target.dataset_id, "verification": verification}
             print(json.dumps(plan, ensure_ascii=False, indent=2))
             return 0
         args.existing_docs = read_document_map(args.existing_docs, {sample.alias: sample for sample in samples})
@@ -519,7 +504,7 @@ def main(target: Target | None = None, argv: list[str] | None = None, *, report=
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
             args.out = Path(__file__).resolve().parents[2] / ".bench-results" / "medlink-e2e" / args.label / stamp
         print(f"{args.label} 输出目录：{args.out}", flush=True)
-        return execute(args, samples, plan, report=report)
+        return execute(args, samples, plan)
     except (ApiError, ImportError, OSError, TypeError, ValueError) as exc:
         parser.exit(2, f"无法完成持续压测：{exc}\n")
 

@@ -12,7 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "native-annual-1"
+VERSION = "native-annual-2"
 PRIORITY = ("operating_revenue", "net_profit", "operating_cash_flow")
 MONEY = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 SHARES = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
@@ -297,7 +297,11 @@ class Report:
         for key, label in (("controlling_shareholder", "控股股东"), ("actual_controller", "实际控制人")):
             identity = self.find(label + r"情况1、法人√适用□不适用名称(.{2,80}?)单位负责人")
             if not identity:
-                identity = self.find(r"(?:一致行动的说明|[;。])([^;。,:]{2,50}?)系本公司" + label)
+                # A full stop may precede the table heading. Capture the name
+                # only after the heading, before trying free-standing clauses.
+                identity = self.find(r"一致行动的说明[:]?([^;。,:]{2,50}?)系本公司" + label)
+            if not identity:
+                identity = self.find(r"[;。]([^;。,:]{2,50}?)系本公司" + label)
             if identity:
                 self.put(key, identity.text, identity)
                 identities[key] = identity
@@ -326,13 +330,15 @@ class Report:
                 if not qty:
                     continue
                 held_start = pos - sum(map(len, lines[i - 3 : i]))
-                name_end = held_start - len(lines[i - 4])
-                rows.append((self.read(p)[:name_end], Hit(p, held_start, lines[i - 3]), Hit(p, pos, line), Hit(p, offset, qty[0])))
+                # Names may wrap over several lines. Match whole cells only,
+                # never a suffix of a longer name on the same line.
+                names = {"".join(lines[j : i - 4]) for j in range(max(0, i - 16), i - 4)}
+                rows.append((names, Hit(p, held_start, lines[i - 3]), Hit(p, pos, line), Hit(p, offset, qty[0])))
             if "前十名无限售" in self.read(p):
                 break
         for key, identity in identities.items():
             metric = key + "_pledge_ratio"
-            matched = [(b, s, a) for name, b, s, a in rows if name.endswith(identity.text)]
+            matched = [(b, s, a) for names, b, s, a in rows if identity.text in names]
             if len(matched) != 1:
                 self.missing(metric, f"已确认{identity.text}，前十名股东表未唯一匹配其直接持股与质押数。请核对该主体，不能借用其他股东的数据。", identity, heading)
                 continue
@@ -438,6 +444,8 @@ def extract_report(binary, priority=False):
         doc.financial()
         if not all(key in doc.results for key in PRIORITY):
             return None
+        for key in PRIORITY:
+            doc.results[key]["subject"] = doc.results["company_name"]["value"]
         if not priority:
             doc.company()
             doc.holders()

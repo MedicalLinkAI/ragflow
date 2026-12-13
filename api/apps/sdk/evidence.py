@@ -102,7 +102,12 @@ def _perform(tenant_id, dataset_id, document_id, operation, body):
     if operation == "status":
         return {
             **service.status(),
-            "capabilities": {"contracts": [1, 2], "single_indicator": True, "typed_model_configured": bool(os.getenv("DOCFLOWAI_FIN_MODEL_BASE_URL") and os.getenv("DOCFLOWAI_FIN_MODEL_API_KEY"))},
+            "capabilities": {
+                "contracts": [1, 2],
+                "single_indicator": True,
+                "native_report": 1,
+                "typed_model_configured": bool(os.getenv("DOCFLOWAI_FIN_MODEL_BASE_URL") and os.getenv("DOCFLOWAI_FIN_MODEL_API_KEY")),
+            },
         }
     if operation == "extract" and body.get("version") == 2:
         from rag.evidence.v2_contract import digest, validate_request
@@ -129,6 +134,18 @@ def _perform(tenant_id, dataset_id, document_id, operation, body):
     if not _HEAVY_WORK.acquire(timeout=1):
         raise EvidenceBusy()
     try:
+        if operation == "native-report":
+            from rag.evidence.native_report import extract_report, review_sources
+
+            if body.get("stage") == "lookup":
+                if body.get("file_hash") != service.document_hash:
+                    raise ValueError("review_source_changed")
+                return {"matches": review_sources(binary, body.get("query"), body.get("page"))}
+
+            if body.get("parse_version") != service.parse_version or body.get("stage") not in ("priority", "full"):
+                raise ValueError("native_report_request_mismatch")
+            result = extract_report(binary, priority=body["stage"] == "priority")
+            return {"parse_version": service.parse_version, "report": result}
         if operation == "parse":
             lock = REDIS_CONN.REDIS.lock(f"evidence:{tenant_id}:{dataset_id}:{service.parse_version}", timeout=900, blocking_timeout=1, thread_local=False)
             if not lock.acquire():
@@ -189,3 +206,9 @@ async def evidence_parse(tenant_id, dataset_id, document_id):
 @token_required
 async def evidence_extract(tenant_id, dataset_id, document_id):
     return await _invoke(tenant_id, dataset_id, document_id, "extract")
+
+
+@manager.route("/datasets/<dataset_id>/documents/<document_id>/evidence/native-report", methods=["POST"])  # noqa: F821
+@token_required
+async def native_report(tenant_id, dataset_id, document_id):
+    return await _invoke(tenant_id, dataset_id, document_id, "native-report")

@@ -12,7 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "native-annual-2"
+VERSION = "native-annual-3"
 PRIORITY = ("operating_revenue", "net_profit", "operating_cash_flow")
 MONEY = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 SHARES = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
@@ -67,6 +67,14 @@ class Report:
 
         p = hit.page
         page = self.pdf[p - 1]
+        if hasattr(hit, "rect"):
+            source = fitz.Rect(hit.rect)
+            if hit.text not in clean(page.get_textbox(source + (-0.2, -0.2, 0.2, 0.2))):
+                raise ValueError("source_cell_mismatch")
+            rect = (source * page.rotation_matrix) & page.rect
+            return dict(
+                page=p, page_index=p - 1, bbox=list(rect), page_width=page.rect.width, page_height=page.rect.height, coordinate_space="display_points", block_id=f"cell:{p}:{source.x0}:{source.y0}"
+            )
         if p not in self.boxes:
             chars = []
             raw = page.get_text("rawdict", flags=fitz.TEXTFLAGS_TEXT)
@@ -141,7 +149,7 @@ class Report:
     def ratio(self, key, a, b, labels, unit, identity=None, headers=()):
         if not a or not b or number(b.text) <= 0:
             return
-        x, y = number(a.text), number(b.text)
+        x, y = (Decimal(0) if identity and a.text == "无" else number(a.text)), number(b.text)
         result = x * 100 / y
         value = str(result.quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
         inputs = []
@@ -150,7 +158,7 @@ class Report:
                 dict(
                     name=f"{role} · {label}",
                     metric_id=role,
-                    value=str(number(hit.text)),
+                    value=str(x if role == "A" else y),
                     unit=unit,
                     year=self.year,
                     period=self.period,
@@ -164,111 +172,153 @@ class Report:
             refs.append(identity)
         self.put(key, value, *refs, headers=headers, calculation=dict(expression=f"A ÷ B × 100% = {x:,} ÷ {y:,} × 100% ≈ {value}%", inputs=inputs, decimals=2, exact_result=str(result)))
         self.results[key].update(origin="calculated", raw_value=None)
+        if identity and a.text == "无":
+            self.results[key]["note"] = "原表明确股份状态为无，质押股数按零计算。"
         if identity:
             self.results[key]["facts"] = [dict(name="股东身份", value=identity.text, page=identity.page, evidence=self.evidence([identity]))]
 
     def identify(self):
-        cover = self.find(r"(\d{4}年(?:半年度|年度)报告)", [1])
-        if not cover:
+        cover = self.find(r"(\d{4}年(?:半年度|年度)(?:财务)?报告)(?!摘要)", [1])
+        if not cover or "报告摘要" in self.read(1):
             return False
         self.year = int(cover.text[:4])
         self.period = f"{self.year}年半年度" if "半年度" in cover.text else f"{self.year}年"
-        self.put("reporting_period", self.period, cover)
-        code = self.find(r"(?:公司|证券|股票)代码:(\d{6})(?!\d)", [1])
-        if code:
-            self.put("stock_code", code.text, code)
-        name = self.find(r"公司的中文名称(.{2,80}?)公司的中文简称", range(1, min(len(self.pdf), 25) + 1))
+        self.financial_only = "财务报告" in cover.text
+        intro = range(1, min(len(self.pdf), 25) + 1)
+        name = self.find(r"公司的中文名称(.{2,80}?)公司的中文简称", intro)
+        if not name and self.financial_only:
+            name = self.find(r"编制单位:([^:。]{2,80}?股份有限公司)", intro)
         if not name or name.text not in self.read(1):
             return False
+        self.put("reporting_period", self.period, cover)
         self.put("company_name", name.text, name)
+        code = self.find(r"(?:公司|证券|股票)代码:(\d{6})(?!\d)", [1]) or self.find(r"股票代码:?(\d{6})(?!\d)", intro)
+        if code:
+            self.put("stock_code", code.text, code)
         return True
 
-    def statement(self, label):
-        # Stop at the parent-company statement. A row may be on a continuation
-        # several pages after the title. Match note numbers separately.
-        title = "合并" + label
-        pages = []
-        for p in range(1, len(self.pdf) + 1):
-            lines = self.lines[p]
-            if not pages and title not in lines:
+    def tables(self):
+        """Scope ends at *any* following statement, including standalone company tables."""
+        heading = re.compile(r"(?:[一二三四五六七八九十\d]+[.、])?(合并及(?:母)?公司|合并|母公司|公司)?" r"(利润表|资产负债表|现金流量表|所有者权益变动表|股东权益变动表)(?:\(续\))?")
+        current = None
+        candidates = []
+        tables = {}
+        for p, lines in sorted(self.lines.items()):
+            offset = 0
+            for line in lines:
+                token = Hit(p, offset, line)
+                offset += len(line)
+                m = heading.fullmatch(line)
+                if m:
+                    if line.endswith("(续)") and current and current[0].text in line:
+                        continue
+                    current = None
+                    if m[1] and m[1].startswith("合并"):
+                        current = [token]
+                        candidates.append((m[2], current))
+                elif current is not None:
+                    current.append(token)
+        for kind, tokens in candidates:
+            # A title may be the last line on a page. Read the following header
+            # before admitting numeric cells, never scan arbitrary later tables.
+            head = "".join(t.text for t in tokens[1:18])
+            year = str(self.year) + "年"
+            prior = str(self.year - 1) + "年"
+            unit = re.search(r"单位:(?:人民币)?元|人民币元", head)
+            columns = head.split("项目", 1)[-1]
+            ordered = year in columns and prior in columns and columns.index(year) < columns.index(prior)
+            if kind == "资产负债表" and ("期末余额期初余额" in head or year + "12月31日" + year + "1月1日" in head) and year in head:
+                ordered = True
+            period = ("6月30日" if "半年度" in self.period else "12月31日") if kind == "资产负债表" else ("半年度" if "半年度" in self.period else "度")
+            if not unit or not ordered or year + period not in head or re.search(r"币种:(?!人民币)|单位:(?:万|千|亿|美|港)", head):
                 continue
-            start = lines.index(title) + 1 if title in lines else 0
-            if not pages:
-                heading = "".join(lines[start : start + 14])
-                if not self.valid_heading(heading):
-                    continue
-            if "母公司" + label in lines[start:]:
-                end = lines.index("母公司" + label, start)
-                pages.append((p, start, end))
-                break
-            pages.append((p, start, len(lines)))
-        return pages
+            if "合并及" in tokens[0].text and not re.search(year + period + "合并" + prior + period + "合并", head):
+                continue
+            tables.setdefault(kind, tokens)
+        return tables
 
-    def valid_heading(self, text):
-        current = f"{self.year}年"
-        prior = f"{self.year - 1}年"
-        suffix = "6月30日" if "半年度" in self.period else "12月31日"
-        return (
-            "单位:元" in text
-            and "币种:人民币" in text
-            and current in text
-            and prior in text
-            and text.index(current) < text.index(prior)
-            and (current + suffix in text or current + ("半年度" if "半年度" in self.period else "度") in text)
-        )
-
-    def amount(self, pages, label):
-        for p, lo, hi in pages:
-            lines = self.lines[p]
-            for i in range(lo, hi):
-                if not re.fullmatch(label, lines[i]):
+    @staticmethod
+    def amount(tokens, label, *, summary=False):
+        """Join only the label fragments. Keep cell boundaries for notes and numbers."""
+        rx = re.compile(label)
+        for i in range(len(tokens)):
+            label_text = ""
+            for j in range(i, min(i + 5, len(tokens) - 1)):
+                label_text += tokens[j].text
+                if not rx.fullmatch(label_text):
                     continue
-                for j in range(i + 1, min(i + 5, hi)):
-                    m = re.match(MONEY, lines[j])
-                    if m:
-                        pos = sum(map(len, lines[:j]))
-                        return Hit(p, pos, m[0])
-                    if not re.fullmatch(r"(?:[一二三四五六七八九十]+、)?\d+(?:\(\d+\))?|.*号填列\)|\(或股东权益\)合计|润|量净额|净额", lines[j]):
-                        break
+                parts = tokens[j + 1 : j + 6]
+                for k, cell in enumerate(parts):
+                    s = cell.text
+                    if not summary and re.fullmatch(r"(?:[一二三四五六七八九十]+、|\([一二三四五六七八九十]+\))[\d(),一二三四五六七八九十]+|\d{1,3}\(\d+\)", s):
+                        continue
+                    if not summary and re.fullmatch(r"\d{1,3}", s) and any("附注" in h.text for h in tokens[:16]) and len(parts) > k + 1 and re.match(MONEY, parts[k + 1].text):
+                        continue
+                    # PDF exports may join adjacent decimals without spaces.
+                    match = re.match(MONEY, s)
+                    if match and (match.end() == len(s) or re.fullmatch(MONEY, s[match.end() :])):
+                        return Hit(cell.page, cell.start, match[0])
+                    if summary and re.fullmatch(r"-?\d{1,3}(?:,\d{3})+-?\d{1,3}(?:,\d{3})+", s):
+                        integer = re.match(r"-?\d{1,3}(?:,\d{3})+", s)[0]
+                        return Hit(cell.page, cell.start, integer)
+                    if re.fullmatch(r"-?(?:\d{1,3}(?:,\d{3})+|\d+)", s):
+                        return cell
+                    break
         return None
 
+    def summary(self):
+        year = str(self.year)
+        period = r"本报告期(?:\(1[-—至]6月\))?上年同期" if "半年度" in self.period else f"{year}年{self.year - 1}年"
+        head = self.find(r"(主要会计数据" + period + ")") or self.find(r"(主要会计数据和财务指标.{0,90}?" + period + ")")
+        if not head:
+            return None, []
+        pages = range(head.page, min(len(self.pdf), head.page + 2) + 1)
+        body = self.read(head.page)
+        before = body[max(0, head.start - 25) : head.start]
+        if not (re.search(r"单位:(?:人民币)?元(?:币种:人民币)?$", before) or "营业收入(元)" in body):
+            return None, []
+        tokens = []
+        for p in pages:
+            pos = 0
+            for line in self.lines[p]:
+                if p > head.page or pos >= head.start:
+                    tokens.append(Hit(p, pos, self.read(p)[pos : pos + len(line)]))
+                pos += len(line)
+        return head, tokens
+
     def financial(self):
-        period = r"本报告期\(1[-—至]6月\)上年同期" if "半年度" in self.period else f"{self.year}年{self.year - 1}年"
-        main = self.find(r"单位:元币种:人民币(主要会计数据" + period + ")")
-        if not main:
-            return
-        pages = range(main.page, min(len(self.pdf), main.page + 2) + 1)
-        balance = self.statement("资产负债表")
-        income = self.statement("利润表")
-        cash = self.statement("现金流量表")
-        data = [
-            ("operating_revenue", "营业收入", income, r"其中:营业收入"),
-            ("net_profit", "归属于上市公司股东的净利润", income, r"(?:1[.、])?归属于母公司股东的净利(?:润(?:\(净亏.*)?)?"),
-            ("operating_cash_flow", "经营活动产生的现金流量净额", cash, r"经营活动产生的现金流(?:量净额|量)?"),
-            ("total_assets", "总资产", balance, "资产总计"),
-            ("net_assets", "归属于上市公司股东的净资产", balance, r"归属于母公司所有者权益(?:\(或股东权益\)合计|合计)?"),
+        head, summary = self.summary()
+        tables = self.tables()
+        fields = [
+            ("operating_revenue", "营业收入", "利润表", r"(?:其中:|一、)?营业收入"),
+            ("net_profit", "归属于上市公司股东的净利润", "利润表", r"(?:1[.、])?归属于母公司股东的净利润(?:\(净亏损以.{1,6}号填(?:列\))?)?"),
+            ("operating_cash_flow", "经营活动产生的现金流量净额", "现金流量表", "经营活动产生的现金流量净额"),
+            ("total_assets", "总资产", "资产负债表", "资产总计"),
+            ("net_assets", "归属于上市公司股东的净资产", "资产负债表", r"归属于母公司(?:所有者|股东)权益(?:\(或股东权益\))?合计"),
         ]
-        for key, label, table, row in data:
-            summary = self.find(label + "(" + MONEY + ")", pages)
-            # A wrapped label can end on the next page after all amount columns.
-            if not summary and key == "net_assets" and main.page < len(self.pdf):
-                following = self.read(main.page + 1)
-                if re.match(r".{0,90}?\d+/\d+净资产总资产", following):
-                    summary = self.find("归属于上市公司股东的(" + MONEY + ")", [main.page])
-            detail = self.amount(table, row)
-            if summary and detail and number(summary.text) == number(detail.text):
-                self.put(key, str(number(detail.text)), detail, summary, headers=[main], note="摘要与合并报表一致")
-            elif summary and detail:
-                self.missing(key, "摘要与合并报表的本期值不一致，请对照两处原文。", summary, detail)
-        assets = self.amount(balance, "资产总计")
-        liabilities = self.amount(balance, "负债合计")
+        for key, label, table, row in fields:
+            tokens = tables.get(table, [])
+            detail = self.amount(tokens, row)
+            main = self.amount(summary, label + r"(?:\(元\))?", summary=True)
+            if not detail:
+                continue
+            if main and number(main.text) != number(detail.text):
+                self.missing(key, "摘要与合并报表的本期值不一致，请对照两处原文。", main, detail)
+                continue
+            refs = [detail] + ([main] if main else [])
+            self.put(key, str(number(detail.text)), *refs, headers=[tokens[0], head], note="摘要与合并报表一致" if main else "合并报表本期列直接披露")
+        balance = tables.get("资产负债表", [])
         if self.results.get("total_assets", {}).get("status") == "verified":
-            self.ratio("asset_liability_ratio", liabilities, assets, ("负债合计", "资产总计"), "元")
-        head = self.find("(主要财务指标" + period + ")", pages)
+            self.ratio("asset_liability_ratio", self.amount(balance, "负债合计"), self.amount(balance, "资产总计"), ("负债合计", "资产总计"), "元", headers=[balance[0]])
         if head:
-            roe = self.find(r"(?<!扣除非经常性损益后的)加权平均净资产收益率\(%\)(-?\d+\.\d{2})", [head.page])
-            if roe and roe.start > head.start:
+            pages = range(head.page, min(len(self.pdf), head.page + 2) + 1)
+            roe = self.find(r"(?<!扣除非经常性损益后的)加权平均净资产收益率(?:\(%\))?(-?\d+\.\d{2})", pages)
+            if roe and (roe.page, roe.start) > (head.page, head.start):
                 self.put("roe", roe.text, roe, headers=[head])
+        if "roe" not in self.results:
+            roe = self.find(r"报告期利润加权平均净资产收益率.{0,70}?归属于公司普通股股东的净利润(-?\d+(?:\.\d+)?)%")
+            if roe:
+                self.put("roe", roe.text, roe)
 
     def company(self):
         for key, pattern in {
@@ -356,7 +406,7 @@ class Report:
             self.missing("shareholder_frozen_count", "请核对十名股东的状态列及股份拍卖披露，确认所涉主体并去重。", heading, auction)
 
     def audit(self):
-        rating = self.find(r"(?:公司的|公司|发行人)主体信用(?:等级|评级)(?:为|维持在)[“「]?([ABC]{1,3}[+-]?)(?=[”」,。;])")
+        rating = self.find(r"(?:公司的|公司|发行人)主体(?:长期)?信用(?:等级|评级)(?:为|维持在)[“「]?([ABC]{1,3}[+-]?)(?=[”」,。;])")
         if rating:
             self.put("credit_rating", rating.text, rating)
         else:
@@ -407,6 +457,172 @@ class Report:
         elif na:
             self.missing("external_guarantee", "担保情况原表勾选不适用。", na, status="not_applicable")
 
+    def additional_company(self):
+        rules = {
+            "registered_address": r"(?:公司)?注册地址(?!的|历史)(.{3,90}?)(?:公司办公地址|注册地址的邮政编码)",
+            "legal_representative": r"(?:公司的法定代表人|法定代表人:)([\u4e00-\u9fff·]{2,10}?)(?:注册地址|主管会计工作负责人)",
+            "registered_capital": r"(?:营业执照,注册资本|截至\d{4}年12月31日,本公司注册资本及股本为人民币)([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况))",
+            "industry_classification": r"本公司属(?:于)?([^。,;:]{2,40}?(?:行业|业))(?=[。,])",
+            "controlling_shareholder": r"(?:本?公司的?控股股东为|母公司对本企业的表决权比例)([^。;,:]{2,42}?有限公司)",
+            "actual_controller": r"(?:公司实际控制人为|实际控制人为|本企业最终控制方是)([\u4e00-\u9fff·]{2,8}(?:、[\u4e00-\u9fff·]{2,8})*?)(?:夫妇)?[。;]",
+        }
+        for key, pattern in rules.items():
+            if self.results.get(key, {}).get("status") == "verified":
+                continue
+            hit = self.find(pattern)
+            if hit:
+                value = hit.text.removesuffix("夫妇") if key == "actual_controller" else hit.text
+                self.put(key, value.removesuffix("行业") if value.endswith("业行业") else value, hit)
+        if "industry_classification" not in self.results:
+            industry = self.find(r"(?:本公司及所属子公司经营业务:|实际从事的主要经营业务为|本集团”\)的主要经营范围:)([^。;]{3,80})")
+            if industry:
+                self.put("industry_classification", industry.text, industry, note="按模板采用主要经营范围")
+        if "total_share_capital" not in self.results:
+            # Select the latest explicit number of shares in the company history.
+            # Do not infer registered capital from equity or a par amount.
+            rx = re.compile(r"(?:股份总数(?:为|由[\d,]+股变更为)?|总股本为)([\d,]+(?:\.\d+)?)(万?)股")
+            start = self.find(r"(公司基本情况(?:1、公司概况)?(?:√适用□不适用)?" + re.escape(self.results["company_name"]["value"]) + r")")
+            if start:
+                hits = []
+                for p in range(start.page, min(len(self.pdf), start.page + 5) + 1):
+                    section = self.read(p)
+                    end = re.search("财务报表的编制基础|财务报告的批准报出|本财务报表业经", section)
+                    for m in rx.finditer(section, start.start if p == start.page else 0, end.start() if end else len(section)):
+                        hits.append((Hit(p, m.start(1), m[1]), 10000 if m[2] else 1))
+                    if end:
+                        break
+                if hits:
+                    h, mult = hits[-1]
+                    shares = number(h.text) * mult
+                    if shares == int(shares):
+                        self.put("total_share_capital", str(int(shares)), h, headers=[start])
+        identities = self.find(r"(实际控制人情况1、法人□适用√不适用2、自然人√适用□不适用)")
+        if identities:
+            page = self.read(identities.page)
+            segment = page[identities.start :].split("3、公司不存在")[0]
+            names = [Hit(identities.page, identities.start + m.start(1), m[1]) for m in re.finditer(r"姓名([\u4e00-\u9fff·]{2,10}?)国籍", segment)]
+            if names:
+                self.put("actual_controller", "、".join(h.text for h in names), *names, headers=[identities])
+        for key, role in (("controlling_shareholder", "控股股东"), ("actual_controller", "实际控制人")):
+            none = self.find(r"(无" + role + r")(?=[,。;])", range(1, min(21, len(self.pdf) + 1)))
+            if none and key not in self.results:
+                self.put(key, none.text, none)
+                self.missing(key + "_pledge_ratio", "原文明确无" + role + "，不计算其质押比例。", none, status="not_applicable")
+
+    def grid_holders(self):
+        from rag.evidence.native_tables import shareholder_rows
+
+        heading = self.find(r"(期末持股数量.{0,95}?质押.{0,30}?股份状态数量)")
+        if not heading:
+            return
+        rows = shareholder_rows(self, heading)
+        for key in ("controlling_shareholder", "actual_controller"):
+            owner = self.results.get(key, {})
+            if owner.get("status") != "verified" or owner["value"].startswith("无"):
+                continue
+            metric = key + "_pledge_ratio"
+            identity = self.find("(" + re.escape(owner["value"]) + ")", [owner["page"]])
+            matches = [r for r in rows if r["name"] == owner["value"]]
+            if len(matches) != 1 or not identity:
+                if "、" in owner["value"]:
+                    self.missing(metric, "存在多名实际控制人，请逐人核对直接持股及质押数量，缺少任一原数不合并计算。", heading)
+                continue
+            r = matches[0]
+            state, a, b = r["state"], r["qty"], r["held"]
+            if state.text == "质押" and a and re.fullmatch(SHARES, a.text) and number(a.text) <= number(b.text):
+                self.ratio(metric, a, b, ("质押股数", "期末持股数量"), "股", identity, [heading, state])
+            elif state.text == "无" and (not a or a.text in {"0", "-"}):
+                # The explicit status is the evidence for zero, never a dash alone.
+                self.ratio(metric, a if a and a.text == "0" else state, b, ("质押股数", "期末持股数量"), "股", identity, [heading, state])
+        auction = self.find(r"(股份.{0,16}拍卖|拍卖.{0,16}股份)")
+        if len(rows) == 10 and not auction:
+            states = [r["state"] for r in rows]
+            self.put(
+                "shareholder_frozen_count", str(sum(s.text in ("冻结", "司法冻结") for s in states)), *states, headers=[heading], note="统计前十名股东表明示冻结、司法冻结的记录，不推断未知状态。"
+            )
+
+    def additional_audit(self):
+        opinion = self.find(r"审计意见类型(标准的?无保留意见|无保留意见|保留意见|否定意见|无法表示意见)审计报告签署日期")
+        if opinion:
+            self.put("audit_opinion", opinion.text, opinion)
+        firm = self.find(r"(?:境内会计师事务所名称|审计机构名称|公司聘请的会计师事务所会计师事务所名称)([^。:]{2,42}?会计师事务所(?:\(特殊普通合伙\))?)")
+        if not firm:
+            return
+        firms = self.find(r"原聘任现聘任境内会计师事务所名称(.{2,38}?会计师事务所(?:\(特殊普通合伙\))?)(.{2,38}?会计师事务所(?:\(特殊普通合伙\))?)")
+        if firms:
+            new = Hit(firms.page, firms.start + len(firms.text), re.match(r".{2,38}?会计师事务所(?:\(特殊普通合伙\))?", self.read(firms.page)[firms.start + len(firms.text) :])[0])
+            if new.text != firms.text:
+                self.put("auditor_change", "已变更，由" + firms.text + "变更为" + new.text, firms, new)
+                return
+        same = self.find(r"(当期是否改聘会计师事务所□是[√☑\uf052]否|公司未改聘会计师事务所|(?:续聘|继续聘任)" + re.escape(firm.text) + r"(?:担任|为)(?:本?公司)?" + str(self.year) + r"年度)")
+        if same:
+            self.put("auditor_change", "未变更，" + firm.text, firm, same)
+        elif "auditor_change" not in self.results:
+            self.put("auditor_change", firm.text + "（是否变更未明确披露）", firm, note="仅确认机构名称，请核对续聘或改聘公告。")
+
+    def additional_risks(self):
+        from rag.evidence.native_tables import restricted_assets
+
+        if "restricted_assets" not in self.results:
+            restricted_assets(self)
+        no_aging = self.find(r"(无账龄超过(?:1|一)年的重要其他应付款)")
+        if no_aging:
+            self.put("other_payables_aging", no_aging.text, no_aging)
+        aging = self.find(r"(账龄超过一年的其他应付款为人民币[\d,]+元.{0,100}?主要系[^。]{1,90})")
+        if aging:
+            self.put("other_payables_aging", aging.text, aging)
+        total = self.find(r"(报告期末实际担保余额合计\(A4\+B4\+C4\)[\d,.]+实际担保总额\(即A4\+B4\+C4\)占公司净资产的比例[\d.]+%)")
+        unit = self.find(r"重大担保.{0,17}单位:(万元|亿元|元)公司及其子公司对外担保情况")
+        if total and unit and unit.page <= total.page:
+            nums = re.findall(r"\)([\d,.]+)实际担保总额.+?比例([\d.]+)%", total.text)
+            if nums:
+                self.put("external_guarantee", f"期末实际担保余额 {nums[0][0]} {unit.text}，占净资产 {nums[0][1]}%", total, headers=[unit])
+
+    def supplemental_disclosures(self):
+        # Accept changes only when the year, issuer, capital and shares are
+        # explicitly bound. Never fill registered capital from the share count.
+        events = []
+        for p, text in self.pages.items():
+            pattern = str(self.year) + r"年(\d{1,2})月(\d{1,2})日,公司[^。]{0,160}?公司股份总数由[\d,]+股变更为([\d,]+)股,注册资本由[\d,]+元变更为([\d,]+元)"
+            for m in re.finditer(pattern, text):
+                events.append(((int(m[1]), int(m[2])), Hit(p, m.start(3), m[3]), Hit(p, m.start(4), m[4])))
+        if events:
+            _, shares, capital = max(events, key=lambda x: x[0])
+            self.put("total_share_capital", str(number(shares.text)), shares)
+            self.put("registered_capital", capital.text, capital, note="股份变动章节明示的变更后注册资本，请区分工商变更登记日期。")
+        if "total_share_capital" not in self.results:
+            shares = self.find(r"截至" + str(self.year) + r"年12月31日,本公司注册资本及股本为人民币([\d,]+)\.00元")
+            # Require the share movement table to confirm the same quantity in shares.
+            if shares:
+                table = self.find(r"三、股份总数.{1,85}?(" + re.escape(shares.text) + r")(?:\.00)?100\.00%")
+                if table:
+                    self.put("total_share_capital", str(number(shares.text)), table, shares)
+        if "external_guarantee" not in self.results:
+            related = self.find(r"(关联担保情况本公司作为担保方单位:元被担保方担保金额担保起始日担保到期日)")
+            if related:
+                self.put("external_guarantee", "公司作为担保方，详见关联担保情况表（未据明细推算担保总额）。", related)
+        if "other_payables_aging" not in self.results:
+            empty = self.find(r"(账龄超过1年或逾期的重要其他应付款单位:元项目期末余额未偿还或结转的原因其他说明:)\d+、")
+            if empty:
+                self.missing("other_payables_aging", "原表只有表头，未列明金额或原因。请复核该表及附注，空表不推算为零。", empty, status="not_found")
+            detail = self.find(r"账龄超过1年的重要其他应付款项目期末余额未偿还或结转的原因(单位\d" + MONEY + r"未达到偿还条件)")
+            if detail:
+                self.put("other_payables_aging", detail.text, detail)
+        if "restricted_assets" not in self.results:
+            cash = self.find(str(self.year) + r"年12月31日,(本集团使用权受到限制的货币资金为人民币[\d,]+元)")
+            if cash:
+                self.put("restricted_assets", cash.text, cash, note="仅确认受限货币资金。")
+        if self.financial_only:
+            # A standalone financial statement does not necessarily include
+            # a listed-company profile or the ranked shareholder disclosures.
+            if not self.find(r"(股票代码|证券代码|公司代码)"):
+                self.missing("stock_code", "财务报告未匹配证券代码，需核对公司简介。", status="not_found")
+            if not self.find(r"(注册地址|公司住所|公司注册地|登记地址)"):
+                self.missing("registered_address", "财务报告未找到完整注册地址，不能以注册省份代替。", status="not_found")
+            if not self.find(r"(前(?:十|10)名股东|质押、标记|股份质押|股份冻结|司法拍卖)"):
+                for metric in ("controlling_shareholder_pledge_ratio", "actual_controller_pledge_ratio", "shareholder_frozen_count"):
+                    self.missing(metric, "财务报告未定位持股及质押冻结明细，需补充股东情况表。", status="not_found")
+
 
 def review_sources(binary, query, page=None):
     """Find literal occurrences. Search hits are hints only, never new values."""
@@ -442,15 +658,28 @@ def extract_report(binary, priority=False):
         for p in range(1, len(pdf) + 1):
             doc.read(p)
         doc.financial()
-        if not all(key in doc.results for key in PRIORITY):
+        if not any(key in doc.results for key in PRIORITY):
             return None
-        for key in PRIORITY:
+        for key in set(doc.results).intersection(PRIORITY):
             doc.results[key]["subject"] = doc.results["company_name"]["value"]
         if not priority:
             doc.company()
             doc.holders()
             doc.audit()
             doc.risks()
+            doc.additional_company()
+            doc.additional_audit()
+            doc.supplemental_disclosures()
+            firm = doc.results.get("auditor_change", {})
+            if "未明确披露" in (firm.get("value") or ""):
+                firm["partial"] = True
+            for method in (doc.grid_holders, doc.additional_risks):
+                try:
+                    method()
+                except (IndexError, AttributeError, RuntimeError, ValueError) as exc:
+                    import logging
+
+                    logging.getLogger(__name__).warning("native grid unavailable %s %s", method.__name__, type(exc).__name__)
         return {
             "version": VERSION,
             "file_hash": hashlib.sha256(binary).hexdigest(),

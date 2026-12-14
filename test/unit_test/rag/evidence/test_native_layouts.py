@@ -51,3 +51,29 @@ class LayoutTests(unittest.TestCase):
         data = source(["其中:营业收入", "2,458.62", "200.99", "公司现金流量表", "单位:元", "2032年度", "2031年度", "经营活动产生的现金流量净额", "3,421.39", "534.11"])
         rows = extract_report(data, priority=True)["indicators"]
         self.assertNotIn("operating_cash_flow", [r["id"] for r in rows])
+
+
+class ControllerGroupTests(unittest.TestCase):
+    def test_complete_roster_and_unique_rows_required(self):
+        from rag.evidence.native_report import Report
+
+        with pdf.open() as d:
+            p = d.new_page()
+            for i, line in enumerate(["成员甲、成员乙", "期末持股数量", "质押", "500", "3,000", "无", "2,000"]):
+                p.insert_text((62, 40 + i * 20), line, fontname="china-s", fontsize=10)
+            r = Report(d)
+            r.period = "2031年"
+            r.year = 2031
+
+            def hit(text):
+                return r.find("(" + text + ")")
+
+            roster = {"value": "成员甲、成员乙", "page": 1}
+            rows = [dict(name="成员甲", held=hit("3,000"), state=hit("质押"), qty=hit("500")), dict(name="成员乙", held=hit("2,000"), state=hit("无"), qty=None)]
+            metric = "actual_controller_pledge_ratio"
+            heading = hit("期末持股数量")
+            self.assertFalse(r.group_pledge(metric, roster, rows[:1], heading))
+            self.assertFalse(r.group_pledge(metric, roster, rows + rows[:1], heading))
+            self.assertTrue(r.group_pledge(metric, roster, rows, heading))
+            self.assertEqual(r.results[metric]["value"], "10.00")
+            self.assertEqual([v["value"] for v in r.results[metric]["calculation"]["inputs"]], ["500", "5000"])

@@ -12,7 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "native-annual-3"
+VERSION = "native-annual-4"
 PRIORITY = ("operating_revenue", "net_profit", "operating_cash_flow")
 MONEY = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 SHARES = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
@@ -509,6 +509,65 @@ class Report:
                 self.put(key, none.text, none)
                 self.missing(key + "_pledge_ratio", "原文明确无" + role + "，不计算其质押比例。", none, status="not_applicable")
 
+    def group_pledge(self, metric, owner, rows, heading):
+        """Compute a ratio of sums for an explicitly named group with full coverage."""
+        members = owner["value"].split("、")
+        if any(not name for name in members) or len(set(members)) != len(members):
+            return False
+        pledges, holdings, states, facts = [], [], [], []
+        for name in members:
+            matches = [r for r in rows if r["name"] == name]
+            who = self.find("(" + re.escape(name) + ")", [owner["page"]])
+            if len(matches) != 1 or not who:
+                return False
+            row = matches[0]
+            state, a, b = row["state"], row["qty"], row["held"]
+            if not re.fullmatch(SHARES, b.text) or number(b.text) <= 0:
+                return False
+            if state.text == "无" and (not a or a.text in {"0", "-"}):
+                if not a or a.text == "-":
+                    a = state
+            elif not (state.text == "质押" and a and re.fullmatch(SHARES, a.text) and number(a.text) <= number(b.text)):
+                return False
+            pledges.append(a)
+            holdings.append(b)
+            states.append(state)
+            qty = "0" if a.text == "无" else a.text
+            facts.append(dict(name=name, value=f"质押 {qty} 股，持股 {b.text} 股", page=b.page, evidence=self.evidence([a, b, who], [heading, state])))
+        inputs = []
+        for role, label, sources in (("A", "质押股数合计", pledges), ("B", "期末持股数量合计", holdings)):
+            parts = [dict(subject=name, value="0" if h.text == "无" else str(number(h.text)), page=h.page) for name, h in zip(members, sources)]
+            inputs.append(
+                dict(
+                    name=f"{role} · {label}",
+                    metric_id=role,
+                    value=str(sum(Decimal(c["value"]) for c in parts)),
+                    components=parts,
+                    unit="股",
+                    year=self.year,
+                    period=self.period,
+                    scope=owner["value"],
+                    page=sources[0].page,
+                    evidence=self.evidence(sources, [heading, *states]),
+                )
+            )
+        x, y = (Decimal(item["value"]) for item in inputs)
+        exact = x * 100 / y
+        value = str(exact.quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
+        expression = f"A ÷ B × 100% = {x:,} ÷ {y:,} × 100% ≈ {value}%"
+        self.put(
+            metric,
+            value,
+            *pledges,
+            *holdings,
+            headers=[heading, *states],
+            note="按各实际控制人直接持股汇总后计算。",
+            facts=facts,
+            calculation=dict(expression=expression, inputs=inputs, decimals=2, exact_result=str(exact)),
+        )
+        self.results[metric].update(origin="calculated", raw_value=None)
+        return True
+
     def grid_holders(self):
         from rag.evidence.native_tables import shareholder_rows
 
@@ -524,7 +583,7 @@ class Report:
             identity = self.find("(" + re.escape(owner["value"]) + ")", [owner["page"]])
             matches = [r for r in rows if r["name"] == owner["value"]]
             if len(matches) != 1 or not identity:
-                if "、" in owner["value"]:
+                if "、" in owner["value"] and not self.group_pledge(metric, owner, rows, heading):
                     self.missing(metric, "存在多名实际控制人，请逐人核对直接持股及质押数量，缺少任一原数不合并计算。", heading)
                 continue
             r = matches[0]

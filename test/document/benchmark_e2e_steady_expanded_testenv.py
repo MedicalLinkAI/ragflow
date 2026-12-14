@@ -1,16 +1,56 @@
-"""Probe MedLinkAI throughput against a target of 800 pages per 25 minutes.
+"""探测扩容后 MedLinkAI 病案解析每 25 分钟能完整交付多少页。
 
-Requires Python 3.11+, requests and PyMuPDF. Use --pdf-dir when running a
-copy of this script outside the repository.
+运行需要 Python 3.11+、requests 和 PyMuPDF。脚本可以单独复制到仓库外，
+通过 --pdf-dir 指定样本 PDF 目录。
 
-The sweep continues through every planned level. Only deliveries observed within
-a full measurement window count toward that window. Use audit with the existing
-worker logs to verify pages before claiming full delivery. The default target
-is an average of 800 pages across three 25-minute measurement windows.
+测试思路
+
+1. 固定样本池。按文件内容去重，保留最长文档，将其余文档按页数分为短、中、长
+   三组后交错轮转。现有 20 份样本默认测试 10、14、17、20 份在途，
+   也可通过 --levels 指定档位。
+2. 每档先预热 25 分钟，再连续计量三个 25 分钟窗口。每完成一份就补一份，
+   最后一个窗口结束后停止补单，等当前任务收尾再进入下一档。
+3. 文档解析达到 DONE、索引非空且临床结果可查时，先按首次可查时间将 PDF
+   页数计入对应窗口。预热期间已交付和最后一个窗口之后才交付的页数单列。
+4. 用 audit 读取已有的 RAGFlow worker 日志，逐页核对文档是否完整交付。
+   同一档三个窗口平均完整交付至少 800 页即达标，等价于三窗累计至少 2,400 页。
+   证据不足的页数标记为待核验。
+5. 达标后继续测计划中的更高档位。未达标也测完计划档位，并在 summary.json
+   中记录逐窗页数、最高实测平均吞吐及对应档位。若最高吞吐仍出现在最高测试档，
+   结果可作为当前实测下界。测试和离线核验均无需采集 GPU 指标。
+
+使用示例
 
   python benchmark_e2e_steady_expanded_testenv.py plan --pdf-dir ./samples
-  python benchmark_e2e_steady_expanded_testenv.py run --pdf-dir ./samples
+  python benchmark_e2e_steady_expanded_testenv.py run --pdf-dir ./samples --out ./result
   python benchmark_e2e_steady_expanded_testenv.py audit --out ./result --worker-log "./logs/task_executor*.log*"
+
+测试环境模型扩容记录（北京时间）
+
+扩容前（2026-11-28 12:46）
+- 10.16.3.16（a800-116）有 8 张 NVIDIA A800-SXM4-80GB，合计 640 GiB。
+- OCR qwen3-vl-30b 有 1 个 TP=2 实例，GPU 1、2，直连端口 8090。
+- 文本模型 qwen3.8-27b 有 2 个 TP=2 实例。GPU 0、3 对应端口 42061，
+  GPU 4、5 对应端口 42015。GPU 6、7 由 huatuogpt3-27b 使用。
+
+扩容后（2026-12-05 19:28 核对）
+- 节点仍有 8 张 GPU。OCR 增加 qwen3-vl-b 实例，GPU 6、7，直连端口 8091。
+  现有两个 OCR 实例均为 TP=2、FP8 权重，最大上下文 65,536 token，
+  每实例 max_num_seqs=256。两个直连端口的 /v1/models 均返回 HTTP 200。
+- OCR 双副本代理入口为 http://10.16.3.16:8092/v1 和
+  http://10.16.3.16:8093/vl/v1，两个代理均报告两路后端健康。
+- 文本模型的两组 GPU 和端口与扩容前相同，流水线仍经原网关使用
+  Futurefab-MiniMax-M2.7 别名。
+- 当时 MedLinkAI 病案流水线的 OCR 注册地址仍为 http://10.16.3.16:8090/v1，
+  抽查到的 109 条 RAGFlow 端点解析日志也均指向 8090。此时运行脚本仍测量
+  单 OCR 副本路径的端到端耗时。双副本复测以开跑时的实际路由为准。
+- RAGFlow 当时仍为 4 个 worker，每个 5 个文档任务槽，DSL 的
+  vl_global_concurrency 仍为 26。
+
+2026-12-03 历史端到端报告中，10、11 份在途的 API 可查 P95 分别为
+26 分 08 秒和 27 分 00 秒。本次节点核对未测量双副本接入后的耗时。
+扩容前部署和历史耗时来源见 docs/plans 下的 2026-11-28 GPU 部署基线和
+2026-12-03 端到端压测报告。
 """
 
 from __future__ import annotations
@@ -146,7 +186,7 @@ def load_samples(pdf_dir):
 
 
 def ordered_samples(samples, seed):
-    """Pin the longest PDF, then cycle short, medium and long page-count groups."""
+    """将最长的 PDF 排在首位，再从短、中、长三个页数组交错取样。"""
     ranked = sorted(samples, key=lambda sample: (sample.pages, sample.alias))
     longest = ranked.pop()
     groups = [ranked[i * len(ranked) // 3 : (i + 1) * len(ranked) // 3] for i in range(3)]
@@ -237,7 +277,7 @@ class MedLink:
         return status
 
     def document_patient_id(self, doc_id, filename):
-        # A filename narrows the list query. Only the server's exact ID identifies the document.
+        # 用文件名缩小查询范围，再按服务端返回的文档 ID 精确匹配。
         for keywords in (filename, None) if filename else (None,):
             params = {**self.params, "page": 1, "page_size": 100}
             if keywords:
@@ -455,7 +495,7 @@ def observe_document(args, doc, record):
             result["submit_error"] = str(exc)
         record("parse_response", doc_id=doc.doc_id, ack_seconds=result.get("ack_seconds"), error=result.get("submit_error"))
 
-        # An ambiguous POST is never repeated. Continue polling to see whether it started.
+        # POST 结果不明确时继续轮询启动状态，避免重复提交解析任务。
         deadline_observed = False
         last_incomplete_lower_bound = 0.0
         new_run_seen = not doc.is_reparse
@@ -467,7 +507,7 @@ def observe_document(args, doc, record):
                 if run != result["last_run"]:
                     record("status_change", doc_id=doc.doc_id, run=run, seconds=time.monotonic() - started)
                 begin_at = status.get("process_begin_at")
-                # The previous terminal status can remain visible until the new task is queued.
+                # 新任务入队前可能仍显示旧终态，通过处理开始时间识别本次重解析。
                 current_run = not doc.is_reparse or bool(begin_at and begin_at != doc.previous_begin_at)
                 new_run_seen |= current_run
                 result.update(last_run=run, chunk_count=status.get("chunk_count"), server_process_begin_at=begin_at, server_process_duration=status.get("process_duration"))

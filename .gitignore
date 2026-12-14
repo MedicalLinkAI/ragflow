@@ -20,6 +20,7 @@ Cargo.lock
 *.trie
 
 .idea/
+.openidea/
 .vscode/
 
 # Exclude Mac generated files

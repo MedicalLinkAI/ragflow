@@ -454,7 +454,7 @@ def _resolve_primary_scopes(document, facts):
             fact["evidence"]["context_regions"] = list({(r["page_index"], tuple(r["bbox"])): r for r in contexts}.values())
 
 
-def extract_typed(document, spec, complete, *, retrieval_round=0, token_counter=None, prepared=None):
+def extract_typed(document, spec, complete, *, retrieval_round=0, token_counter=None, prepared=None, force_model=False):
     metric, execution = validate_spec(spec)
     packet, lookup = prepared or build_packet(document, spec, retrieval_round, token_counter=token_counter)
     source_facts, fiscal_year = build_facts(copy.deepcopy(document))
@@ -472,7 +472,7 @@ def extract_typed(document, spec, complete, *, retrieval_round=0, token_counter=
         "coverage": packet["coverage"],
         "packet_hash": packet["packet_hash"],
     }
-    if execution.get("prefer_rule") and execution["kind"] in ("scalar", "calculation_inputs"):
+    if not force_model and execution.get("prefer_rule") and execution["kind"] in ("scalar", "calculation_inputs"):
         target = execution["fields"][0]
         rule_spec = MetricSpec.from_dict({**metric.to_dict(), "name": target["label"], "aliases": target.get("aliases", [])}) if execution["kind"] == "scalar" else metric
         direct = _direct(rule_spec, source_facts, fiscal_year)

@@ -36,6 +36,31 @@ class SingleServiceTests(unittest.TestCase):
         self.service._write(self.service.prefix + "/manifest.json", encoded(manifest))
         self.body = {"version": 2, "parse_version": self.service.parse_version, "metrics": [spec()], "execution_profile": PROFILE, "attempt_id": "c" * 32}
 
+    def test_native_model_does_not_require_or_publish_a_deepdoc_manifest(self):
+        import pymupdf as fitz
+
+        with fitz.open() as pdf:
+            page = pdf.new_page()
+            page.insert_text((40, 60), "Financial statement 2025")
+            page.set_rotation(90)
+            service = EvidenceService(self.store, "tenant", "dataset", pdf.tobytes(), signature="test", page_count=1)
+        body = {**self.body, "parse_version": service.parse_version, "native_model": True}
+        calls = []
+
+        def complete(packet):
+            calls.append(packet)
+            return {"indicator_id": body["metrics"][0]["id"], "status": "not_in_evidence", "facts": []}
+
+        result = service.extract_single(body, complete, token_counter=len)
+        self.assertEqual(result["indicator"]["status"], "not_found")
+        self.assertEqual(service.extract_single(body, complete, token_counter=len), result)
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(service.status()["complete"])
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            service.extract_single({**body, "native_model": False}, complete)
+        with self.assertRaisesRegex(ValueError, "invalid_native_model"):
+            service.extract_single({**body, "native_model": "false"}, complete)
+
     def test_idempotent_attempt_and_result_cache(self):
         calls = []
 

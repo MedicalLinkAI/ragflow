@@ -108,7 +108,7 @@ def validate_spec(value):
 
 
 def validate_request(body):
-    if set(body) - {"version", "parse_version", "metrics", "options", "execution_profile", "attempt_id", "retrieval_round", "bypass_cache"}:
+    if set(body) - {"version", "parse_version", "metrics", "options", "execution_profile", "attempt_id", "retrieval_round", "bypass_cache", "native_model"}:
         raise ValueError("unknown_v2_request_field")
     if type(body.get("version")) is not int or body["version"] != 2:
         raise ValueError("invalid_contract_version")
@@ -116,6 +116,8 @@ def validate_request(body):
         raise ValueError("one_target_metric_required")
     validate_spec(body["metrics"][0])
     validate_profile(body.get("execution_profile"))
+    if type(body.get("native_model", False)) is not bool:
+        raise ValueError("invalid_native_model_option")
     if type(body.get("bypass_cache", False)) is not bool:
         raise ValueError("invalid_cache_option")
     if not isinstance(body.get("attempt_id"), str) or not re.fullmatch(r"[a-f0-9]{32}", body.get("attempt_id", "")):

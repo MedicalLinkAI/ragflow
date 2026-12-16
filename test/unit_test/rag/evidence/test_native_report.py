@@ -5,7 +5,7 @@ import unittest
 
 import pymupdf
 
-from rag.evidence.native_report import PRIORITY, Report, extract_report, review_sources
+from rag.evidence.native_report import Report, extract_report, review_sources
 
 
 class NativeReportTests(unittest.TestCase):
@@ -15,11 +15,9 @@ class NativeReportTests(unittest.TestCase):
         data = extract_report(cls.binary)
         cls.rows = {r["id"]: r for r in data["indicators"]}
 
-    def test_priority_matches_full(self):
-        rows = extract_report(self.binary, priority=True)["indicators"]
-        self.assertEqual({row["id"] for row in rows}, set(PRIORITY))
-        for row in rows:
-            self.assertEqual(row, self.rows[row["id"]])
+    def test_financial_values_have_report_subject(self):
+        for row in self.rows.values():
+            self.assertEqual(row["subject"], self.rows["company_name"]["value"])
         self.assertEqual(self.rows["net_profit"]["value"], "-507581408.45")
         self.assertEqual(self.rows["operating_revenue"]["value"], "5539103933.79")
         self.assertEqual(self.rows["operating_cash_flow"]["value"], "262466622.87")

@@ -12,8 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "native-annual-4"
-PRIORITY = ("operating_revenue", "net_profit", "operating_cash_flow")
+VERSION = "native-annual-5"
 MONEY = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 SHARES = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
 
@@ -448,12 +447,24 @@ class Report:
                 description = re.sub("(" + MONEY + ")", r" \1 元，", debt.text, count=1)
                 self.put("other_payables_aging", description, debt)
         na = self.find(r"(\(二\)担保情况□适用√不适用)")
-        total = self.find(r"(担保总额\(A\+B\)[\d,.]+担保总额占公司净资产的比例\(%\)[\d.]+)")
+        amount = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+        total = self.find(r"(担保总额\(A\+B\)" + amount + r"担保总额占公司净资产的比例\(%\)\d+(?:\.\d+)?)")
         if total:
             unit = self.find(r"单位:(亿元|万元|元)币种:人民币公司对外担保情况", [total.page])
-            parts = re.findall(r"[\d,]+\.\d+", total.text)
-            if unit and len(parts) == 2:
-                self.put("external_guarantee", f"担保总额（含对子公司担保）{parts[0]} {unit.text}，占净资产 {parts[1]}%", total, headers=[unit])
+            if unit:
+                value, ratio = re.findall(amount, total.text)
+                summary = f"担保总额（含对子公司担保）{value} {unit.text}，占净资产 {ratio}%"
+                hits = [total]
+                # A blank related-party cell is not a reported zero.
+                offset = total.start + len(total.text)
+                related = re.match(
+                    r"%?其中:为股东、实际控制人及其关联方提供担保的金额\(C\)(" + amount + r")(?=直接或间接|担保总额|上述)",
+                    self.read(total.page)[offset:],
+                )
+                if related:
+                    hits.append(Hit(total.page, offset + related.start(1), related[1]))
+                    summary += f"，其中为股东、实际控制人及其关联方提供担保 {related[1]} {unit.text}"
+                self.put("external_guarantee", summary, *hits, headers=[unit])
         elif na:
             self.missing("external_guarantee", "担保情况原表勾选不适用。", na, status="not_applicable")
 
@@ -461,7 +472,7 @@ class Report:
         rules = {
             "registered_address": r"(?:公司)?注册地址(?!的|历史)(.{3,90}?)(?:公司办公地址|注册地址的邮政编码)",
             "legal_representative": r"(?:公司的法定代表人|法定代表人:)([\u4e00-\u9fff·]{2,10}?)(?:注册地址|主管会计工作负责人)",
-            "registered_capital": r"(?:营业执照,注册资本|截至\d{4}年12月31日,本公司注册资本及股本为人民币)([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况))",
+            "registered_capital": r"营业执照,注册资本([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况))",
             "industry_classification": r"本公司属(?:于)?([^。,;:]{2,40}?(?:行业|业))(?=[。,])",
             "controlling_shareholder": r"(?:本?公司的?控股股东为|母公司对本企业的表决权比例)([^。;,:]{2,42}?有限公司)",
             "actual_controller": r"(?:公司实际控制人为|实际控制人为|本企业最终控制方是)([\u4e00-\u9fff·]{2,8}(?:、[\u4e00-\u9fff·]{2,8})*?)(?:夫妇)?[。;]",
@@ -470,6 +481,9 @@ class Report:
             if self.results.get(key, {}).get("status") == "verified":
                 continue
             hit = self.find(pattern)
+            if key == "registered_capital" and not hit:
+                date = "6月30日" if "半年" in self.period else "12月31日"
+                hit = self.find(rf"截至{self.year}年{date},本公司注册资本(?:及股本)?(?:为)?(?:人民币)?([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况)|。)")
             if hit:
                 value = hit.text.removesuffix("夫妇") if key == "actual_controller" else hit.text
                 self.put(key, value.removesuffix("行业") if value.endswith("业行业") else value, hit)
@@ -705,7 +719,7 @@ def review_sources(binary, query, page=None):
     return matches
 
 
-def extract_report(binary, priority=False):
+def extract_report(binary):
     import pymupdf as fitz
 
     with fitz.open(stream=binary, filetype="pdf") as pdf:
@@ -717,32 +731,29 @@ def extract_report(binary, priority=False):
         for p in range(1, len(pdf) + 1):
             doc.read(p)
         doc.financial()
-        if not any(key in doc.results for key in PRIORITY):
-            return None
-        for key in set(doc.results).intersection(PRIORITY):
-            doc.results[key]["subject"] = doc.results["company_name"]["value"]
-        if not priority:
-            doc.company()
-            doc.holders()
-            doc.audit()
-            doc.risks()
-            doc.additional_company()
-            doc.additional_audit()
-            doc.supplemental_disclosures()
-            firm = doc.results.get("auditor_change", {})
-            if "未明确披露" in (firm.get("value") or ""):
-                firm["partial"] = True
-            for method in (doc.grid_holders, doc.additional_risks):
-                try:
-                    method()
-                except (IndexError, AttributeError, RuntimeError, ValueError) as exc:
-                    import logging
+        doc.company()
+        doc.holders()
+        doc.audit()
+        doc.risks()
+        doc.additional_company()
+        doc.additional_audit()
+        doc.supplemental_disclosures()
+        firm = doc.results.get("auditor_change", {})
+        if "未明确披露" in (firm.get("value") or ""):
+            firm["partial"] = True
+        for method in (doc.grid_holders, doc.additional_risks):
+            try:
+                method()
+            except (IndexError, AttributeError, RuntimeError, ValueError) as exc:
+                import logging
 
-                    logging.getLogger(__name__).warning("native grid unavailable %s %s", method.__name__, type(exc).__name__)
+                logging.getLogger(__name__).warning("native grid unavailable %s %s", method.__name__, type(exc).__name__)
+        for row in doc.results.values():
+            row["subject"] = doc.results["company_name"]["value"]
         return {
             "version": VERSION,
             "file_hash": hashlib.sha256(binary).hexdigest(),
             "page_count": len(pdf),
             "period": doc.period,
-            "indicators": [row for key, row in doc.results.items() if not priority or key in PRIORITY],
+            "indicators": list(doc.results.values()),
         }

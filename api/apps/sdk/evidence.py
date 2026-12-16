@@ -143,9 +143,9 @@ def _perform(tenant_id, dataset_id, document_id, operation, body):
                     raise ValueError("review_source_changed")
                 return {"matches": review_sources(binary, body.get("query"), body.get("page"))}
 
-            if body.get("parse_version") != service.parse_version or body.get("stage") not in ("priority", "full"):
+            if body.get("parse_version") != service.parse_version or body.get("stage") != "full":
                 raise ValueError("native_report_request_mismatch")
-            result = extract_report(binary, priority=body["stage"] == "priority")
+            result = extract_report(binary)
             return {"parse_version": service.parse_version, "report": result}
         if operation == "parse":
             lock = REDIS_CONN.REDIS.lock(f"evidence:{tenant_id}:{dataset_id}:{service.parse_version}", timeout=900, blocking_timeout=1, thread_local=False)

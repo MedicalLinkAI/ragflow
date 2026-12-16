@@ -163,6 +163,5 @@ class FullDisclosureTests(unittest.TestCase):
         self.assertEqual(rows["asset_liability_ratio"]["value"], "37.50")
         self.assertEqual(rows["shareholder_frozen_count"]["value"], "1")
         self.assertEqual(rows["credit_rating"]["value"], "AA+")
-        for item in extract_report(source, priority=True)["indicators"]:
-            self.assertEqual(item, rows[item["id"]])
+        for item in rows.values():
             self.assertEqual(item["subject"], rows["company_name"]["value"])

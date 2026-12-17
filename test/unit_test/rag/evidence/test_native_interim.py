@@ -77,14 +77,16 @@ class InterimTests(unittest.TestCase):
         doc = Report([None])
         doc.put = lambda key, value, *args, **kw: doc.results.update({key: value})
         title = "所有权或使用权受到限制的资产项目期末账面余额账面价值受限类型受限情况"
-        table = [[cell("账面余额", 10), cell("账面价值", 20), cell("受限类型", 30), cell("受限情况", 40)], [cell("合计", 0), cell("650.00", 10), cell("321.00", 20)]]
-        with patch("rag.evidence.native_tables.grid", return_value=[table]):
-            doc.pages[1] = title
-            restricted_assets(doc)
-            self.assertNotIn("restricted_assets", doc.results)
-            doc.pages[1] = "本财务报表附注除特别注明外,均以人民币元列示" + title
-            restricted_assets(doc)
-            self.assertIn("321.00 元", doc.results["restricted_assets"])
+        for label in ("受限情况", "受限"):
+            doc.results.clear()
+            table = [[cell("账面余额", 10), cell("账面价值", 20), cell("受限类型", 30), cell(label, 40)], [cell("合计", 0), cell("650.00", 10), cell("321.00", 20)]]
+            with patch("rag.evidence.native_tables.grid", return_value=[table]):
+                doc.pages[1] = title
+                restricted_assets(doc)
+                self.assertNotIn("restricted_assets", doc.results)
+                doc.pages[1] = "本财务报表附注除特别注明外,均以人民币元列示" + title
+                restricted_assets(doc)
+                self.assertIn("321.00 元", doc.results["restricted_assets"])
 
     def test_interim_registration_and_independent_shares(self):
         rows = interim(["截至2034年6月30日,本公司股本总额为345.91万,注册资本为361.80万元人民币。", "统一社会信用代码:911222333444555666,法定代表人:林某,注册地址:某省某市某路十二号。"])

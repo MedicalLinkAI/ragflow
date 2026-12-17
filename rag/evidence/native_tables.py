@@ -142,7 +142,7 @@ def restricted_assets(doc):
                     continue
                 if "期初账面价值" in s:
                     return
-                if len(s) > 3 and s[:2] == ["账面余额", "账面价值"] and s[2] in ("受限类型", "受限") and s[3] == "受限情况":
+                if len(s) > 3 and s[:2] == ["账面余额", "账面价值"] and s[2] in ("受限类型", "受限") and s[3] in ("受限情况", "受限"):
                     left, right = row[1].rect[0], row[1].rect[2]
                     value_x = (row[1].rect[0] + row[1].rect[2]) / 2
                     started = True

@@ -23,6 +23,39 @@ def cell(text, x):
 
 
 class InterimTests(unittest.TestCase):
+    def test_explicit_units_and_note_scoped_identity(self):
+        rows = interim(
+            [
+                "公司的基本情况虚构实验股份有限公司注册地和总部办公地址均为某市某路乙号。",
+                "截至2034年6月30日,本公司累计发行股本总数54.1万股,公司注册资本为54.1万元。",
+                "公司所属行业:设备制造行业。本公司无实际控制人。",
+                "本集团期末无账龄超过1年或逾期的重要其他应付款。",
+                "报告期末实际担保余额合计(A4+B4+C4)人民币2.05亿元实际担保总额(即A4+B4+C4)占公司净资产的比例20.50%",
+            ]
+        )
+        self.assertIn("2.05 亿元", rows["external_guarantee"]["value"])
+        self.assertEqual(rows["registered_address"]["value"], "某市某路乙号")
+        self.assertEqual(rows["registered_capital"]["value"], "54.1万元")
+        self.assertEqual(rows["industry_classification"]["value"], "设备制造行业")
+        self.assertEqual(rows["actual_controller_pledge_ratio"]["status"], "not_applicable")
+        self.assertIn("无账龄", rows["other_payables_aging"]["value"])
+        earlier = interim(["截至2033年6月30日,本公司累计发行股本总数45万股,公司注册资本为45万元。", "子公司注册地和总部办公地址均为某市某路甲号。"])
+        self.assertFalse(earlier.get("registered_address", {}).get("value"))
+        self.assertFalse(earlier["registered_capital"].get("value"))
+
+    def test_statement_unit_required_for_note_table(self):
+        doc = Report([None])
+        doc.put = lambda key, value, *args, **kw: doc.results.update({key: value})
+        title = "所有权或使用权受到限制的资产项目期末账面余额账面价值受限类型受限情况"
+        table = [[cell("账面余额", 10), cell("账面价值", 20), cell("受限类型", 30), cell("受限情况", 40)], [cell("合计", 0), cell("650.00", 10), cell("321.00", 20)]]
+        with patch("rag.evidence.native_tables.grid", return_value=[table]):
+            doc.pages[1] = title
+            restricted_assets(doc)
+            self.assertNotIn("restricted_assets", doc.results)
+            doc.pages[1] = "本财务报表附注除特别注明外,均以人民币元列示" + title
+            restricted_assets(doc)
+            self.assertIn("321.00 元", doc.results["restricted_assets"])
+
     def test_interim_registration_and_independent_shares(self):
         rows = interim(["截至2034年6月30日,本公司股本总额为345.91万,注册资本为361.80万元人民币。", "统一社会信用代码:911222333444555666,法定代表人:林某,注册地址:某省某市某路十二号。"])
         self.assertEqual(rows["registered_address"]["value"], "某省某市某路十二号")
@@ -162,7 +195,7 @@ class InterimTests(unittest.TestCase):
 
     def test_grid_closing_and_compact_book_value(self):
         doc = Report([None])
-        doc.pages[1] = "单位:股本次变动前本次变动后所有权或使用权受到限制的资产单位:人民币元项目期末账面价值受限类型"
+        doc.pages[1] = "单位:股项目本次变动前本次变动后所有权或使用权受到限制的资产单位:人民币元项目期末账面价值受限类型"
         doc.put = lambda key, value, *args, **kw: doc.results.update({key: value})
         tables = [
             [[Cell(1, "本次变动后", (30, 0, 50, 10))], [cell("股份总数", 0), cell("450", 10), cell("100%", 20), cell("460", 30), cell("100%", 40)]],

@@ -113,8 +113,14 @@ def aligned_rows(table):
 def restricted_assets(doc):
     """Use the end-of-period carrying value, allowing a table to continue on the next page."""
     title = doc.find(r"(所有权或使用权受(?:到限制的|限)资产(?:√适用□不适用)?单位:(?:人民币)?元(?:币种:人民币)?项目期末(?:期初)?(?:账面余额)?账面价值受限类型)")
+    unit = None
     if not title:
-        return
+        title = doc.find(r"(所有权或使用权受(?:到限制的|限)资产项目期末账面余额账面价值受限类型受限情况)")
+        if not title:
+            return
+        unit = doc.find(r"(本财务报表附注除特别注明外,均以人民币元列示)", [title.page])
+        if not unit or unit.start >= title.start:
+            return
     started = False
     pieces, refs = [], []
     value_x = left = right = None
@@ -154,7 +160,7 @@ def restricted_assets(doc):
                         value += "，" + "、".join(pieces)
                     else:
                         refs = []
-                    doc.put("restricted_assets", value, total, *refs, headers=[title], note="" if refs else "仅确认期末合计，明细请查原表。")
+                    doc.put("restricted_assets", value, total, *refs, headers=[title, unit] if unit else [title], note="" if refs else "仅确认期末合计，明细请查原表。")
                     return
                 desc = row.index(amount) + 1
                 if desc < len(s) and (compact or re.search(r"抵押|质押|冻结|保证金|贴现|资产转移|其他|受限|监管|法定准备金", s[desc])):
@@ -201,7 +207,7 @@ def closing_shares(doc):
     existing = doc.results.get("total_share_capital", {})
     if existing.get("value") and not re.search(r"\.\d+", existing.get("raw_value") or ""):
         return
-    title = doc.find(r"(单位:股本次变动前.{0,50}本次变动后)")
+    title = doc.find(r"(单位:股(?:项目)?本次变动前.{0,50}本次变动后)")
     if not title:
         return
     column = None
@@ -223,18 +229,21 @@ def guarantees(doc):
     """Bind the combined balance to the unit in the same guarantee section."""
     from rag.evidence.native_report import Hit
 
-    total = doc.find(r"(报告期末实际担保余额合计\(A4\+B4\+C4\)[\d,.]+实际担保总额\(即A4\+B4\+C4\)占公司净资产的比例[\d.]+%)")
+    total = doc.find(r"(报告期末实际担保余额合计\(A4\+B4\+C4\)(?:人民币)?[\d,.]+(?:万元|亿元|元)?实际担保总额\(即A4\+B4\+C4\)占公司净资产的比例[\d.]+%)")
     if not total:
         return
-    unit = doc.find(r"重大担保.{0,20}?单位:(万元|亿元|元)公司(?:及其子公司对外|对子公司的)担保情况", range(total.page, 0, -1))
-    if not unit or (unit.page == total.page and unit.start > total.start):
+    match = re.search(r"\)(?:人民币)?([\d,.]+)(万元|亿元|元)?实际担保总额.+?比例([\d.]+)%", total.text)
+    value, inline, ratio = match.groups()
+    unit = Hit(total.page, total.start + match.start(2), inline) if inline else doc.find(r"重大担保.{0,20}?单位:(万元|亿元|元)公司(?:及其子公司对外|对子公司的)担保情况", range(total.page, 0, -1))
+    if not unit and total.page > 1:
+        unit = doc.find(r"重大担保.{0,20}?单位:(万元|亿元|元)$", range(total.page - 1, max(0, total.page - 6), -1))
+    if not unit or (not inline and unit.page == total.page and unit.start > total.start):
         return
-    value, ratio = re.search(r"\)([\d,.]+)实际担保总额.+?比例([\d.]+)%", total.text).groups()
     summary = f"期末实际担保余额 {value} {unit.text}，占净资产 {ratio}%"
     hits = [total]
     offset = total.start + len(total.text)
     related = re.match(r"其中:为股东、实际控制人及其关联方提供担保的余额\(D\)([\d,]+(?:\.\d+)?)(?=直接或间接|担保总额|上述)", doc.read(total.page)[offset:])
-    if related:
+    if related and (not inline or Decimal(related[1].replace(",", "")) == 0):
         hits.append(Hit(total.page, offset + related.start(1), related[1]))
         summary += f"，其中为股东、实际控制人及其关联方提供担保 {related[1]} {unit.text}"
     doc.put("external_guarantee", summary, *hits, headers=[unit])

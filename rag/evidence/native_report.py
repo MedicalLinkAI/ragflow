@@ -12,7 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "native-annual-8"
+VERSION = "native-annual-9"
 MONEY = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 SHARES = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
 
@@ -427,7 +427,7 @@ class Report:
                 self.ratio(metric, a, b, ("质押股数", "期末持股数量"), "股", identity, [heading, state])
             else:
                 self.missing(metric, f"{identity.text}期末持股 {b.text} 股，股份状态“{state.text}”、数量“{a.text}”。请核对质押数，空白或横线不能直接作为零。", state, a, b, identity)
-        auction = self.find(r"(股份.{0,16}拍卖|拍卖.{0,16}股份)")
+        auction = self.find(r"(股份.{0,16}(?<!质押\(冻结、)拍卖|(?<!质押\(冻结、)拍卖.{0,16}股份)")
         if len(rows) == 10 and not auction:
             states = [s for _, _, s, _ in rows]
             count = sum(s.text in ("冻结", "司法冻结") for s in states)
@@ -520,6 +520,11 @@ class Report:
             address = self.find(r"(?:本公司|公司)注册地址(?:及总部的?经营地址)?(?:为|:)([^。;,]{3,72})(?=[。,;])")
             if not address:
                 address = self.find(r"统一社会信用代码[:为][A-Z0-9]{18}[。,]法定代表人:[^。,;]{2,30},注册地址:([^。;,]{3,72})(?=[。,;])")
+            if not address:
+                issuer = r"公司的?基本情况.{0,65}?" + re.escape(self.results["company_name"]["value"]) + r".{0,450}?"
+                address = self.find(issuer + r"公司类型:[^;。]{2,28};注册地址:([^。;,]{3,72}),办公地址与注册地址相同")
+                if not address:
+                    address = self.find(issuer + r"注册地和总部办公地址均为([^。;,]{3,72}[号室楼层])。")
             if address and not re.search(r"报告期|变更|变化|不适用|上年|是否|参见", address.text):
                 self.put("registered_address", address.text, address)
         names = {
@@ -541,6 +546,12 @@ class Report:
                 name = self.find(r"报告全文\d{1,4}([\u4e00-\u9fff]{2,36}?有限公司)(?=[\u4e00-\u9fff]{2,24})", [parent.page + 1])
                 if name and "本企业的母公司情况的说明" in next_page[:250] and self.find(r"股份状态数量(" + re.escape(name.text) + ")"):
                     self.put("controlling_shareholder", name.text, name, headers=[parent])
+            if "controlling_shareholder" not in self.results:
+                parent = self.find(r"本公司的母公司情况母公司名称注册地业务性质注册资本(?:\(万元\))?母公司对本公司的持股比例\(%\)母公司对本公司的表决权比例\(%\)([\u4e00-\u9fff]{2,36}?有限公司)")
+                if parent:
+                    listed = self.find(r"股份状态数量(" + re.escape(parent.text) + ")")
+                    if listed:
+                        self.put("controlling_shareholder", parent.text, parent, headers=[listed])
         if "actual_controller" not in self.results:
             group = self.find(
                 r"本(?:企业|公司)最终控制方(?:是|为)([\u4e00-\u9fff·]{2,5}(?:、[\u4e00-\u9fff·]{2,5})*(?:及|和)[\u4e00-\u9fff·]{2,5}?)(?=(?:父子|母子|夫妇|夫妻|兄弟|姐妹)(?:[二两三四五六]人)?[。;])"
@@ -575,6 +586,12 @@ class Report:
                 hit = self.find(rf"截至{self.year}年{date},本公司注册资本(?:及股本)?(?:为)?(?:人民币)?([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况)|。)")
                 if not hit:
                     hit = self.find(rf"截至{self.year}年{date},本公司股本(?:总额)?为[\d,.]+万?(?:元|股)?,注册资本为(?:人民币)?([\d,.]+(?:万)?元)(?:人民币)?[。;]")
+                if not hit:
+                    hit = self.find(rf"截至{self.year}年{date},本公司累计发行股本总数[\d,.]+万?股,公司注册资本为([\d,.]+万?元)。")
+            if key == "industry_classification" and not hit:
+                hit = self.find(r"公司所属行业:([^。;,]{2,32}行业)。")
+                if not hit:
+                    hit = self.find(r"国民经济行业分类[^。]{0,20}本公司属于“([A-Z]\d{2,4}[^”]{2,35})”")
             if key == "registered_address" and hit and re.search(r"是否|变化|变更|参见|适用|电子信箱|公司办公地址|□|√|报告期", hit.text):
                 self.missing(key, "此处为地址变更说明，未列示完整注册地址。请核对公司概况或所引用的年度报告。", hit, status="not_found")
                 continue
@@ -618,6 +635,8 @@ class Report:
                 self.put("actual_controller", "、".join(h.text for h in names), *names, headers=[identities])
         for key, role in (("controlling_shareholder", "控股股东"), ("actual_controller", "实际控制人")):
             none = self.find(r"(无" + role + r")(?=[,。;])", range(1, min(21, len(self.pdf) + 1)))
+            if not none:
+                none = self.find(r"本公司(无" + role + r")(?=[。;])")
             if none and key not in self.results:
                 self.put(key, none.text, none)
                 self.missing(key + "_pledge_ratio", "原文明确无" + role + "，不计算其质押比例。", none, status="not_applicable")
@@ -716,7 +735,7 @@ class Report:
                 self.ratio(metric, a, b, ("质押股数", "期末持股数量"), "股", identity, [heading, state])
             elif metric not in self.results:
                 self.missing(metric, "无法确认同一股东的质押数量，请核对股份状态和数量列。", state, b, identity)
-        auction = self.find(r"(股份.{0,16}拍卖|拍卖.{0,16}股份)")
+        auction = self.find(r"(股份.{0,16}(?<!质押\(冻结、)拍卖|(?<!质押\(冻结、)拍卖.{0,16}股份)")
         if len(rows) == 10 and len({r["name"] for r in rows}) == 10 and not auction:
             states = [r["qty"] if r["state"].text == "-" and r["qty"] and r["qty"].text == "0" else r["state"] for r in rows]
             self.put(
@@ -747,7 +766,7 @@ class Report:
 
         if "restricted_assets" not in self.results:
             restricted_assets(self)
-        no_aging = self.find(r"(无账龄超过(?:1|一)年的重要其他应付款)")
+        no_aging = self.find(r"(无账龄超过(?:1|一)年(?:或逾期)?的重要其他应付款)")
         if no_aging:
             self.put("other_payables_aging", no_aging.text, no_aging)
         aging = self.find(r"(账龄超过一年的其他应付款为人民币[\d,]+元.{0,100}?主要系[^。]{1,90})")

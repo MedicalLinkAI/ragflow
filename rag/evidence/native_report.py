@@ -12,7 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "native-annual-6"
+VERSION = "native-annual-7"
 MONEY = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 SHARES = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
 
@@ -161,7 +161,7 @@ class Report:
                     unit=unit,
                     year=self.year,
                     period=self.period,
-                    scope=identity.text if identity else "合并",
+                    scope=self.display_name(identity) if identity else "合并",
                     page=hit.page,
                     evidence=self.evidence([hit], headers),
                 )
@@ -500,6 +500,41 @@ class Report:
         elif na:
             self.missing("external_guarantee", "担保情况原表勾选不适用。", na, status="not_applicable")
 
+    def display_name(self, hit):
+        """Recover internal word boundaries removed by normalized matching."""
+        if not re.search("[A-Za-z]", hit.text):
+            return hit.text
+        raw = self.pdf[hit.page - 1].get_text()
+        positions = [i for i, c in enumerate(raw) for _ in clean(c)]
+        stop = hit.start + len(hit.text)
+        if stop <= len(positions):
+            text = " ".join(raw[positions[hit.start] : positions[stop - 1] + 1].split())
+            if clean(text) == hit.text:
+                return text
+        return hit.text
+
+    def company_notes(self):
+        # The front of an interim report often only asks whether the address changed.
+        # A positive statement in the issuer notes can still supply the actual value.
+        if self.results.get("registered_address", {}).get("status") != "verified":
+            address = self.find(r"(?:本公司|公司)注册地址(?:及总部的?经营地址)?(?:为|:)([^。;,]{3,72})(?=[。,;])")
+            if address and not re.search(r"报告期|变更|变化|不适用|上年|是否|参见", address.text):
+                self.put("registered_address", address.text, address)
+        names = {
+            "legal_representative": r"公司的法定代表人([A-Za-z][A-Za-z.’'·\-]{2,68})二、联系人",
+            "controlling_shareholder": r"(?:本?公司母公司为|本?公司的控股股东为)([A-Za-z][A-Za-z.&'’\-]{1,68})(?=[,。;])",
+            "actual_controller": r"本(?:企业|公司)(?:的)?最终控制方(?:是|为)(?:[^。;,]{2,42}的第一大股东)?([A-Za-z][A-Za-z.&'’\-]{1,68}|[\u4e00-\u9fff·]{2,5}(?:、[\u4e00-\u9fff·]{2,5})*)(?:先生|女士)?(?=[。;]|2[、.])",
+        }
+        for key, pattern in names.items():
+            if key not in self.results:
+                person = self.find(pattern)
+                if person:
+                    self.put(key, self.display_name(person).removesuffix("先生").removesuffix("女士"), person)
+        if "industry_classification" not in self.results:
+            business = self.find(r"本公司及(?:各子公司|其子公司)(?:\([^()]{1,24}\))?主要(?:经营|从事)([^。;,]{3,72})(?=[。;,])")
+            if business:
+                self.put("industry_classification", business.text, business, note="按模板采用主营业务说明。")
+
     def additional_company(self):
         rules = {
             "registered_address": r"(?:公司)?注册地址(?!的|历史):?(.{3,90}?)(?:公司注册地址的历史|公司办公地址|注册地址的邮政编码)",
@@ -530,6 +565,7 @@ class Report:
                 segment = self.find(r"分行业([^\d,。;:]{2,38}?)(?=[\d,]+\.\d{2}100(?:\.00)?%)")
                 if segment and "营业收入" in self.read(segment.page)[max(0, segment.start - 350) : segment.start]:
                     self.put("industry_classification", segment.text, segment, note="营业收入分行业表中占比为100%的业务。")
+        self.company_notes()
         if "total_share_capital" not in self.results:
             # Select the latest explicit number of shares in the company history.
             # Do not infer registered capital from equity or a par amount.
@@ -570,7 +606,7 @@ class Report:
             return state
         if not amount or not re.fullmatch(SHARES, amount.text) or number(amount.text) > number(held.text):
             return None
-        if state.text == "质押" or (state.text in ("无", "-", "0") and amount.text == "0"):
+        if state.text == "质押" or (state.text in ("无", "-", "0", "不适用") and amount.text == "0"):
             return amount
         return None
 
@@ -641,8 +677,8 @@ class Report:
             if owner.get("status") != "verified" or owner["value"].startswith("无"):
                 continue
             metric = key + "_pledge_ratio"
-            identity = self.find("(" + re.escape(owner["value"]) + ")", [owner["page"]])
-            matches = [r for r in rows if r["name"] == owner["value"]]
+            identity = self.find("(" + re.escape(clean(owner["value"])) + ")", [owner["page"]])
+            matches = [r for r in rows if r["name"] == clean(owner["value"])]
             if len(matches) != 1 or not identity:
                 if "、" in owner["value"] and not self.group_pledge(metric, owner, rows, heading):
                     self.missing(metric, "存在多名实际控制人，请逐人核对直接持股及质押数量，缺少任一原数不合并计算。", heading)
@@ -696,6 +732,10 @@ class Report:
         from rag.evidence.native_tables import guarantees
 
         guarantees(self)
+        if "external_guarantee" not in self.results:
+            na = self.find(r"((?:报告期内履行的及尚未履行完毕的)?重大担保(?:情况)?□适用[√☑\uf052]不适用)")
+            if na:
+                self.missing("external_guarantee", "重大担保章节勾选不适用，不据此推算担保余额。", na, status="not_applicable")
 
     def supplemental_disclosures(self):
         # Accept changes only when the year, issuer, capital and shares are

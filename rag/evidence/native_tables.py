@@ -49,10 +49,12 @@ def shareholder_rows(doc, heading):
     quantity_x = state_x = None
     for p in range(heading.page, min(len(doc.pdf), heading.page + 2) + 1):
         for table in grid(doc, p):
+            header = ""
             for cells in table:
                 words = [c.text for c in cells]
                 if not started:
-                    started = "期末持股数量" in "".join(words) and "质押" in "".join(words)
+                    header = (header + "".join(words))[-270:]
+                    started = ("期末持股数量" in header and "质押" in header) or ("质押" in header and "期末持" in header and "股数量" in header and "股份状态" in header)
                     if not started:
                         continue
                 if "数量" in words and words.index("数量") > 0:
@@ -94,6 +96,20 @@ def shareholder_rows(doc, heading):
     return rows
 
 
+def aligned_rows(table):
+    """Some table engines detach a vertically centered label from its amounts."""
+    rows = []
+    for row in table:
+        if rows and len(row) == 1 and len(rows[-1]) > 1:
+            label = row[0]
+            prev = rows[-1][0]
+            if label.rect[2] <= prev.rect[0] + 1 and prev.rect[1] <= (label.rect[1] + label.rect[3]) / 2 <= prev.rect[3] and re.fullmatch(r"[\d,]+\.\d{2}", prev.text):
+                rows[-1] = row + rows[-1]
+                continue
+        rows.append(row)
+    return rows
+
+
 def restricted_assets(doc):
     """Use the end-of-period carrying value, allowing a table to continue on the next page."""
     title = doc.find(r"(所有权或使用权受(?:到限制的|限)资产(?:√适用□不适用)?单位:(?:人民币)?元(?:币种:人民币)?项目期末(?:期初)?(?:账面余额)?账面价值受限类型)")
@@ -101,19 +117,26 @@ def restricted_assets(doc):
         return
     started = False
     pieces, refs = [], []
-    value_x = None
+    value_x = left = right = None
     compact = False
     for p in range(title.page, min(title.page + 3, len(doc.pdf)) + 1):
         for table in grid(doc, p):
-            for row in table:
+            # Do not let a missing total spill into the next financial note.
+            if started and table and any(c.text in ("期末余额", "期初余额", "期末数", "上年年末余额") for c in table[0]):
+                return
+            if started and not any("账面价值" in c.text or abs(c.rect[0] - left) < 8 and abs(c.rect[2] - right) < 8 for row in table for c in row):
+                return
+            for row in aligned_rows(table):
                 s = [c.text for c in row]
                 if s[:2] == ["项目", "期末账面价值"] and len(s) > 2 and s[2].startswith("受限类型"):
+                    left, right = row[1].rect[0], row[1].rect[2]
                     value_x = (row[1].rect[0] + row[1].rect[2]) / 2
                     started = compact = True
                     continue
                 if "期初账面价值" in s:
                     return
                 if s[:4] == ["账面余额", "账面价值", "受限类型", "受限情况"]:
+                    left, right = row[1].rect[0], row[1].rect[2]
                     value_x = (row[1].rect[0] + row[1].rect[2]) / 2
                     started = True
                     continue
@@ -134,7 +157,7 @@ def restricted_assets(doc):
                     doc.put("restricted_assets", value, total, *refs, headers=[title], note="" if refs else "仅确认期末合计，明细请查原表。")
                     return
                 desc = row.index(amount) + 1
-                if desc < len(s) and (compact or re.search(r"抵押|质押|冻结|保证金|贴现|其他|受限|监管", s[desc])):
+                if desc < len(s) and (compact or re.search(r"抵押|质押|冻结|保证金|贴现|资产转移|其他|受限|监管", s[desc])):
                     pieces.append(f"{s[0]} {amount.text} 元（{s[desc]}）")
                     refs.append(amount)
 
@@ -143,7 +166,8 @@ def closing_shares(doc):
     """Use only the quantity under the closing column of a share movement table."""
     from rag.evidence.native_report import SHARES, number
 
-    if "total_share_capital" in doc.results:
+    existing = doc.results.get("total_share_capital", {})
+    if existing.get("value") and not re.search(r"\.\d+", existing.get("raw_value") or ""):
         return
     title = doc.find(r"(单位:股本次变动前.{0,50}本次变动后)")
     if not title:
@@ -158,8 +182,8 @@ def closing_shares(doc):
                 if not column or not re.fullmatch(r"(?:三、)?股份总数", row[0].text):
                     continue
                 closing = [c for c in row[1:] if column[0] <= (c.rect[0] + c.rect[2]) / 2 <= column[1]]
-                if len(closing) == 2 and re.fullmatch(SHARES, closing[0].text) and re.fullmatch(r"100(?:\.0+)?%", closing[1].text):
-                    doc.put("total_share_capital", str(number(closing[0].text)), closing[0], headers=[title, row[0]])
+                if len(closing) == 2 and re.fullmatch(SHARES + r"(?:\.0+)?", closing[0].text) and re.fullmatch(r"100(?:\.0+)?%?", closing[1].text):
+                    doc.put("total_share_capital", str(int(number(closing[0].text))), closing[0], headers=[title, row[0]])
                     return
 
 

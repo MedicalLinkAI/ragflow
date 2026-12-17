@@ -97,6 +97,42 @@ class InterimTests(unittest.TestCase):
             if rows:
                 self.assertEqual(Report.pledge_amount(rows[0]["state"], rows[0]["qty"], rows[0]["held"]).text, "0")
 
+    def test_explicit_address_and_foreign_name(self):
+        rows = interim(
+            ["公司注册地址,公司办公地址是否发生变化□适用√不适用", "公司的法定代表人Jane Smith二、联系人"],
+            ["公司注册地址为甲省乙市,现总部办公地址为丙市。公司母公司为HOLDING LTD.,本企业最终控制方是TOP S.A.。"],
+        )
+        self.assertEqual(rows["registered_address"]["value"], "甲省乙市")
+        self.assertEqual(rows["legal_representative"]["value"], "Jane Smith")
+        self.assertEqual(rows["actual_controller"]["value"], "TOP S.A.")
+        self.assertEqual(rows["controlling_shareholder"]["value"], "HOLDING LTD.")
+
+    def test_exact_shares_override_rounded_notes(self):
+        doc = Report([None])
+        doc.pages[1] = "单位:股本次变动前本次变动后"
+        doc.results["total_share_capital"] = {"value": "145300", "raw_value": "14.53"}
+        doc.put = lambda key, value, *args, **kw: doc.results.update({key: value})
+        rows = [[Cell(1, "本次变动后", (30, 0, 50, 10))], [cell("股份总数", 0), cell("145,287.00", 30), cell("100.00", 40)]]
+        with patch("rag.evidence.native_tables.grid", return_value=[rows]):
+            closing_shares(doc)
+        self.assertEqual(doc.results["total_share_capital"], "145287")
+
+    def test_detached_total_and_unrelated_table(self):
+        for label in (True, False):
+            doc = Report([None])
+            doc.pages[1] = "所有权或使用权受到限制的资产单位:元项目期末期初账面余额账面价值受限类型"
+            doc.put = lambda key, value, *args, **kw: doc.results.update({key: value})
+            table = [[cell("账面余额", 10), cell("账面价值", 20), cell("受限类型", 30), cell("受限情况", 40)], [cell("91.00", 10), cell("87.00", 20), cell("90.00", 30)]]
+            if label:
+                table.append([cell("合计", 0)])
+            other = [[cell("项目", 0), cell("期末余额", 14)], [cell("合计", 0), cell("65.00", 14)]]
+            with patch("rag.evidence.native_tables.grid", return_value=[table, other]):
+                restricted_assets(doc)
+            if label:
+                self.assertIn("87.00", doc.results["restricted_assets"])
+            else:
+                self.assertNotIn("restricted_assets", doc.results)
+
     def test_grid_closing_and_compact_book_value(self):
         doc = Report([None])
         doc.pages[1] = "单位:股本次变动前本次变动后所有权或使用权受到限制的资产单位:人民币元项目期末账面价值受限类型"

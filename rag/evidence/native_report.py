@@ -12,7 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "native-annual-7"
+VERSION = "native-annual-8"
 MONEY = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 SHARES = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
 
@@ -518,6 +518,8 @@ class Report:
         # A positive statement in the issuer notes can still supply the actual value.
         if self.results.get("registered_address", {}).get("status") != "verified":
             address = self.find(r"(?:本公司|公司)注册地址(?:及总部的?经营地址)?(?:为|:)([^。;,]{3,72})(?=[。,;])")
+            if not address:
+                address = self.find(r"统一社会信用代码[:为][A-Z0-9]{18}[。,]法定代表人:[^。,;]{2,30},注册地址:([^。;,]{3,72})(?=[。,;])")
             if address and not re.search(r"报告期|变更|变化|不适用|上年|是否|参见", address.text):
                 self.put("registered_address", address.text, address)
         names = {
@@ -530,8 +532,28 @@ class Report:
                 person = self.find(pattern)
                 if person:
                     self.put(key, self.display_name(person).removesuffix("先生").removesuffix("女士"), person)
+        # A parent-company table can break immediately after the headings.
+        # Require the company name to be the first data cell and also present in the shareholder list.
+        if "controlling_shareholder" not in self.results:
+            parent = self.find(r"(母公司名称注册地业务性质注册资本母公司对本企业的持股比例母公司对本企业的表决权比例)$")
+            if parent and parent.page < len(self.pdf):
+                next_page = self.read(parent.page + 1)
+                name = self.find(r"报告全文\d{1,4}([\u4e00-\u9fff]{2,36}?有限公司)(?=[\u4e00-\u9fff]{2,24})", [parent.page + 1])
+                if name and "本企业的母公司情况的说明" in next_page[:250] and self.find(r"股份状态数量(" + re.escape(name.text) + ")"):
+                    self.put("controlling_shareholder", name.text, name, headers=[parent])
+        if "actual_controller" not in self.results:
+            group = self.find(
+                r"本(?:企业|公司)最终控制方(?:是|为)([\u4e00-\u9fff·]{2,5}(?:、[\u4e00-\u9fff·]{2,5})*(?:及|和)[\u4e00-\u9fff·]{2,5}?)(?=(?:父子|母子|夫妇|夫妻|兄弟|姐妹)(?:[二两三四五六]人)?[。;])"
+            )
+            if group:
+                names = re.split("[、及和]", group.text)
+                if len(names) == len(set(names)) and all(2 <= len(n) <= 5 for n in names):
+                    hits = [Hit(group.page, group.start + group.text.index(n), n) for n in names]
+                    self.put("actual_controller", "、".join(names), *hits, headers=[group])
         if "industry_classification" not in self.results:
-            business = self.find(r"本公司及(?:各子公司|其子公司)(?:\([^()]{1,24}\))?主要(?:经营|从事)([^。;,]{3,72})(?=[。;,])")
+            business = self.find(r"报告期内,公司主要从事([^。;,]{3,48})(?=,主要产品)") or self.find(
+                r"本公司及(?:各子公司|其子公司)(?:\([^()]{1,24}\))?主要(?:经营(?:活动(?:为|系)?:?)?|从事)([^。;,]{3,72})(?=[。;,])"
+            )
             if business:
                 self.put("industry_classification", business.text, business, note="按模板采用主营业务说明。")
 
@@ -539,7 +561,7 @@ class Report:
         rules = {
             "registered_address": r"(?:公司)?注册地址(?!的|历史):?(.{3,90}?)(?:公司注册地址的历史|公司办公地址|注册地址的邮政编码)",
             "legal_representative": r"(?:公司的法定代表人|法定代表人:)([\u4e00-\u9fff·]{2,10}?)(?:注册地址|主管会计工作负责人)",
-            "registered_capital": r"营业执照,注册资本([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况))",
+            "registered_capital": r"营业执照[。,]注册资本(?:为)?([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况))",
             "industry_classification": r"本公司属(?:于)?([^。,;:]{2,40}?(?:行业|业))(?=[。,])",
             "controlling_shareholder": r"(?:本?公司的?控股股东为|母公司对本企业的表决权比例)([^。;,:]{2,42}?有限公司)",
             "actual_controller": r"(?:公司实际控制人为|实际控制人为|本企业最终控制方是)([\u4e00-\u9fff·]{2,36}?有限公司|[\u4e00-\u9fff·]{2,8}(?:、[\u4e00-\u9fff·]{2,8})*?)(?:夫妇)?[。;]",
@@ -551,6 +573,8 @@ class Report:
             if key == "registered_capital" and not hit:
                 date = "6月30日" if "半年" in self.period else "12月31日"
                 hit = self.find(rf"截至{self.year}年{date},本公司注册资本(?:及股本)?(?:为)?(?:人民币)?([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况)|。)")
+                if not hit:
+                    hit = self.find(rf"截至{self.year}年{date},本公司股本(?:总额)?为[\d,.]+万?(?:元|股)?,注册资本为(?:人民币)?([\d,.]+(?:万)?元)(?:人民币)?[。;]")
             if key == "registered_address" and hit and re.search(r"是否|变化|变更|参见|适用|电子信箱|公司办公地址|□|√|报告期", hit.text):
                 self.missing(key, "此处为地址变更说明，未列示完整注册地址。请核对公司概况或所引用的年度报告。", hit, status="not_found")
                 continue
@@ -827,9 +851,9 @@ def extract_report(binary):
         firm = doc.results.get("auditor_change", {})
         if "未明确披露" in (firm.get("value") or ""):
             firm["partial"] = True
-        from rag.evidence.native_tables import closing_shares
+        from rag.evidence.native_tables import closing_shares, aged_payables
 
-        for method in (closing_shares, Report.grid_holders, Report.additional_risks):
+        for method in (closing_shares, Report.grid_holders, Report.additional_risks, aged_payables):
             try:
                 method(doc)
             except (IndexError, AttributeError, RuntimeError, ValueError) as exc:

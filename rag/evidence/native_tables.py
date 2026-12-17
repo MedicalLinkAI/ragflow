@@ -135,7 +135,7 @@ def restricted_assets(doc):
                     continue
                 if "期初账面价值" in s:
                     return
-                if s[:4] == ["账面余额", "账面价值", "受限类型", "受限情况"]:
+                if s[:3] == ["账面余额", "账面价值", "受限类型"] and len(s) > 3 and s[3] in ("受限情况", "受限"):
                     left, right = row[1].rect[0], row[1].rect[2]
                     value_x = (row[1].rect[0] + row[1].rect[2]) / 2
                     started = True
@@ -157,9 +157,41 @@ def restricted_assets(doc):
                     doc.put("restricted_assets", value, total, *refs, headers=[title], note="" if refs else "仅确认期末合计，明细请查原表。")
                     return
                 desc = row.index(amount) + 1
-                if desc < len(s) and (compact or re.search(r"抵押|质押|冻结|保证金|贴现|资产转移|其他|受限|监管", s[desc])):
+                if desc < len(s) and (compact or re.search(r"抵押|质押|冻结|保证金|贴现|资产转移|其他|受限|监管|法定准备金", s[desc])):
                     pieces.append(f"{s[0]} {amount.text} 元（{s[desc]}）")
                     refs.append(amount)
+
+
+def aged_payables(doc):
+    from rag.evidence.native_report import MONEY, number
+
+    if "other_payables_aging" in doc.results:
+        return
+    title = doc.find(r"(账龄超过(?:1|一)年(?:或逾期)?的重要其他应付款单位:(?:人民币)?元(?:币种:人民币)?项目期末余额未偿还或结转的原因)")
+    if not title:
+        return
+    body = doc.read(title.page)[title.start + len(title.text) :]
+    for table in grid(doc, title.page):
+        if len(table) < 2 or [x.text for x in table[0]] != ["项目", "期末余额", "未偿还或结转的原因"]:
+            continue
+        # Both trade payables and other payables can have the same header on the same page.
+        if not body.startswith("".join(c.text for row in table[1:] for c in row)):
+            continue
+        hits = []
+        items = []
+        for row in table[1:]:
+            if len(row) < 2 or not re.fullmatch(MONEY, row[1].text):
+                break
+            if row[0].text == "合计":
+                if items and sum(number(x.text) for x in hits[1::3]) == number(row[1].text):
+                    doc.put("other_payables_aging", "合计 " + row[1].text + " 元，" + "、".join(items), row[1], *hits, headers=[title])
+                    return
+                break
+            if len(row) != 3:
+                break
+            items.append(f"{row[0].text} {row[1].text} 元（{row[2].text}）")
+            hits.extend(row)
+    doc.missing("other_payables_aging", "已找到其他应付款账龄表，未能确认期末金额与原因，请核对表内数据及附注。", title, status="not_found")
 
 
 def closing_shares(doc):

@@ -23,6 +23,33 @@ def cell(text, x):
 
 
 class InterimTests(unittest.TestCase):
+    def test_interim_registration_and_independent_shares(self):
+        rows = interim(["截至2034年6月30日,本公司股本总额为345.91万,注册资本为361.80万元人民币。", "统一社会信用代码:911222333444555666,法定代表人:林某,注册地址:某省某市某路十二号。"])
+        self.assertEqual(rows["registered_address"]["value"], "某省某市某路十二号")
+        self.assertEqual(rows["registered_capital"]["value"], "361.80万元")
+        self.assertNotIn("total_share_capital", rows)
+
+    def test_control_group_needs_all_members(self):
+        rows = interim(["本企业最终控制方是王甲、王乙及王丙兄弟三人。"])
+        self.assertEqual(rows["actual_controller"]["value"], "王甲、王乙、王丙")
+        self.assertEqual(len(rows["actual_controller"]["evidence"]["regions"]), 3)
+        self.assertNotIn("actual_controller_pledge_ratio", rows)
+
+    def test_aged_payables_needs_reconciled_total(self):
+        from rag.evidence.native_tables import aged_payables
+
+        for total, ok in (("9.00", True), ("19.00", False)):
+            doc = Report([None])
+            doc.pages[1] = "账龄超过1年或逾期的重要其他应付款单位:元项目期末余额未偿还或结转的原因" + "租赁押金9.00合同未到期合计" + total
+            doc.put = lambda key, value, *args, **kw: doc.results.update({key: value})
+            table = [[cell("项目", 0), cell("期末余额", 10), cell("未偿还或结转的原因", 20)], [cell("租赁押金", 0), cell("9.00", 10), cell("合同未到期", 20)], [cell("合计", 0), cell(total, 10)]]
+            unrelated = [table[0], [cell("应付材料款", 0), cell("83.00", 10), cell("尚未结算", 20)], [cell("合计", 0), cell("83.00", 10)]]
+            with patch("rag.evidence.native_tables.grid", return_value=[unrelated, table]):
+                aged_payables(doc)
+            self.assertEqual(bool(doc.results["other_payables_aging"]), ok)
+            if ok:
+                self.assertIn("租赁押金", doc.results["other_payables_aging"])
+
     def test_scoped_relative_columns_and_alias(self):
         for period, cols, ok in [
             ("2034年6月30日止半年度", "本期发生额上年同期发生额", True),

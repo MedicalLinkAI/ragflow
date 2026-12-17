@@ -1,0 +1,112 @@
+"""Synthetic disclosures: no issuer, page number or known amount is a selector."""
+
+import unittest
+from unittest.mock import patch
+
+import pymupdf as pdf
+
+from rag.evidence.native_report import Report, extract_report
+from rag.evidence.native_tables import Cell, shareholder_rows, restricted_assets, closing_shares
+
+
+def interim(*pages):
+    with pdf.open() as d:
+        for lines in [["虚构实验股份有限公司", "2034年半年度报告", "公司的中文名称虚构实验股份有限公司公司的中文简称实验"], *pages]:
+            p = d.new_page()
+            for n, line in enumerate(lines):
+                p.insert_text((32, 28 + n * 18), line, fontname="china-s", fontsize=8)
+        return {r["id"]: r for r in extract_report(d.tobytes())["indicators"]}
+
+
+def cell(text, x):
+    return Cell(1, text, (x, 0, x + 10, 10))
+
+
+class InterimTests(unittest.TestCase):
+    def test_scoped_relative_columns_and_alias(self):
+        for period, cols, ok in [
+            ("2034年6月30日止半年度", "本期发生额上年同期发生额", True),
+            ("2034年半年度", "上年同期发生额本期发生额", False),
+            ("2033年6月30日止半年度", "本期发生额上年同期发生额", False),
+            ("", "本期发生额上年同期发生额", False),
+        ]:
+            rows = interim([period, "合并利润表", "单位:人民币元", "项目", "附注", cols, "归属于母公司所有者的净利润", "(二)8", "-321.42", "20.50", "母公司利润表", "营业收入", "999.00"])
+            self.assertEqual(rows.get("net_profit", {}).get("value"), "-321.42" if ok else None)
+            self.assertNotIn("operating_revenue", rows)
+
+    def test_zero_padded_date_and_eligible_summary(self):
+        rows = interim(
+            ["主要会计数据和财务指标", "本报告期", "上年同期", "营业收入(元)", "123.47", "99.11"],
+            ["合并资产负债表", "单位:元", "项目", "2034年06月30日", "2033年12月31日", "资产总计", "400.00", "500.00"],
+            ["合并资产负债表-续", "负债合计", "175.00", "90.00"],
+        )
+        self.assertEqual(rows["asset_liability_ratio"]["value"], "43.75")
+        self.assertEqual([x["page"] for x in rows["asset_liability_ratio"]["calculation"]["inputs"]], [4, 3])
+        self.assertEqual(rows["operating_revenue"]["value"], "123.47")
+        self.assertEqual(rows["operating_revenue"]["evidence"]["text"], "123.47")
+
+    def test_uncertain_summary_does_not_promote_a_candidate(self):
+        for extra in ("单位:万元", "币种:美元", "调整前调整后"):
+            rows = interim(["主要会计数据和财务指标", "本报告期上年同期", extra, "营业收入(元)", "111.00", "54.00"])
+            self.assertIsNone(rows["operating_revenue"]["value"])
+            self.assertEqual(rows["operating_revenue"]["status"], "needs_review")
+
+    def test_summary_needs_both_period_cells(self):
+        rows = interim(["主要会计数据和财务指标", "本报告期上年同期", "营业收入(元)", "123.47", "12.55%"])
+        self.assertIsNone(rows["operating_revenue"]["value"])
+        self.assertEqual(rows["operating_revenue"]["status"], "needs_review")
+
+    def test_definitions_and_review_anchors(self):
+        rows = interim(
+            [
+                "甲指测试控股有限公司,是本公司的控股股东",
+                "乙指实验集团有限公司,系公司的实际控制人",
+                "公司注册地址,公司办公地址是否变化□适用√不适用公司注册地址,公司办公地址无变化",
+                "公司半年度财务报告未经审计",
+                "营业收入构成分行业实验器材482.00100.00%",
+            ]
+        )
+        self.assertEqual(rows["controlling_shareholder"]["value"], "测试控股有限公司")
+        self.assertEqual(rows["actual_controller"]["value"], "实验集团有限公司")
+        self.assertEqual(rows["audit_opinion"]["status"], "not_applicable")
+        self.assertEqual(rows["auditor_change"]["status"], "not_found")
+        self.assertIsNone(rows["registered_address"]["value"])
+        self.assertEqual(rows["registered_address"]["page"], 2)
+        self.assertEqual(rows["industry_classification"]["value"], "实验器材")
+
+    def test_guarantee_balance_and_related_party_zero(self):
+        header = ["重大担保单位:亿元公司对子公司的担保情况"]
+        total = ["报告期末实际担保余额合计(A4+B4+C4)200.00实际担保总额(即A4+B4+C4)占公司净资产的比例12.78%", "其中:为股东、实际控制人及其关联方提供担保的余额(D)0直接或间接"]
+        r = interim(header, total)["external_guarantee"]
+        self.assertIn("200.00 亿元", r["value"])
+        self.assertIn("担保 0 亿元", r["value"])
+        self.assertEqual(r["evidence"]["header_regions"][0]["page"], 2)
+        self.assertNotIn("external_guarantee", interim(total, header))
+
+    def test_explicit_quantity_required_for_dash_or_blank(self):
+        heading = cell("期末持股数量质押", 10)
+        for state, qty, valid in [("-", "0", True), ("", "0", True), ("-", "-", False), ("-", "", False), ("-", "45", False)]:
+            data = [cell("测试甲", 0), cell("23.50%", 10), cell("247", 20), cell("247", 30)]
+            if state:
+                data.append(cell(state, 40))
+            if qty:
+                data.append(cell(qty, 50))
+            with patch("rag.evidence.native_tables.grid", return_value=[[[heading], [cell("股份状态", 40), cell("数量", 50)], data]]):
+                rows = shareholder_rows(Report([None]), heading)
+            self.assertEqual(len(rows), int(valid))
+            if rows:
+                self.assertEqual(Report.pledge_amount(rows[0]["state"], rows[0]["qty"], rows[0]["held"]).text, "0")
+
+    def test_grid_closing_and_compact_book_value(self):
+        doc = Report([None])
+        doc.pages[1] = "单位:股本次变动前本次变动后所有权或使用权受到限制的资产单位:人民币元项目期末账面价值受限类型"
+        doc.put = lambda key, value, *args, **kw: doc.results.update({key: value})
+        tables = [
+            [[Cell(1, "本次变动后", (30, 0, 50, 10))], [cell("股份总数", 0), cell("450", 10), cell("100%", 20), cell("460", 30), cell("100%", 40)]],
+            [[cell("项目", 0), cell("期末账面价值", 10), cell("受限类型", 20)], [cell("固定资产", 0), cell("600.10", 10), cell("抵押", 20)], [cell("合计", 0), cell("600.10", 10)]],
+        ]
+        with patch("rag.evidence.native_tables.grid", return_value=tables):
+            closing_shares(doc)
+            restricted_assets(doc)
+        self.assertEqual(doc.results["total_share_capital"], "460")
+        self.assertIn("固定资产 600.10 元", doc.results["restricted_assets"])

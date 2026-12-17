@@ -46,14 +46,22 @@ def shareholder_rows(doc, heading):
     states = {"质押", "无", "冻结", "司法冻结", "标记", "-", "未知", "不适用"}
     started = False
     rows = []
+    quantity_x = state_x = None
     for p in range(heading.page, min(len(doc.pdf), heading.page + 2) + 1):
         for table in grid(doc, p):
             for cells in table:
                 words = [c.text for c in cells]
                 if not started:
                     started = "期末持股数量" in "".join(words) and "质押" in "".join(words)
-                    continue
-                if "前十名无限售" in words[0] or "前10名无限售" in words[0]:
+                    if not started:
+                        continue
+                if "数量" in words and words.index("数量") > 0:
+                    idx = words.index("数量")
+                    state, q = cells[idx - 1 : idx + 1]
+                    if "股份" in state.text or "状态" in state.text:
+                        state_x = (state.rect[0] + state.rect[2]) / 2
+                        quantity_x = (q.rect[0] + q.rect[2]) / 2
+                if "前十名无限售" in words[0] or "前10名无限售" in words[0] or "上述股东关联关系" in words[0]:
                     return rows
                 if len(cells) == 1 and rows and re.fullmatch(r"[\u4e00-\u9fff]{1,20}", words[0]):
                     rows[-1]["name"] += words[0]
@@ -67,6 +75,13 @@ def shareholder_rows(doc, heading):
                     # The status is followed by a count (possibly blank) and
                     # sometimes a final shareholder classification.
                     idx = next((j for j in range(max(i, held) + 1, len(words)) if words[j] in states - {"-"}), None)
+                    if idx is None and quantity_x is not None and words[-1] == "0" and cells[-1].rect[0] <= quantity_x <= cells[-1].rect[2]:
+                        # A missing state has meaning only with an explicit zero under the quantity header.
+                        zero = cells[-1]
+                        state = next((c for c in cells[:-1] if c.rect[0] <= state_x <= c.rect[2]), None)
+                        if state is None or state.text == "-":
+                            rows.append(dict(name=words[0], held=cells[held], state=state or zero, qty=zero))
+                            break
                     if idx is None and len(words) >= 3 and words[-3:-1] == ["-", "-"]:
                         idx = len(words) - 3
                     if idx is None:
@@ -81,28 +96,34 @@ def shareholder_rows(doc, heading):
 
 def restricted_assets(doc):
     """Use the end-of-period carrying value, allowing a table to continue on the next page."""
-    title = doc.find(r"(所有权或使用权受(?:到限制的|限)资产(?:√适用□不适用)?单位:(?:人民币)?元(?:币种:人民币)?项目期末(?:期初)?账面余额账面价值受限类型)")
+    title = doc.find(r"(所有权或使用权受(?:到限制的|限)资产(?:√适用□不适用)?单位:(?:人民币)?元(?:币种:人民币)?项目期末(?:期初)?(?:账面余额)?账面价值受限类型)")
     if not title:
         return
     started = False
     pieces, refs = [], []
     value_x = None
+    compact = False
     for p in range(title.page, min(title.page + 3, len(doc.pdf)) + 1):
         for table in grid(doc, p):
             for row in table:
                 s = [c.text for c in row]
+                if s[:2] == ["项目", "期末账面价值"] and len(s) > 2 and s[2].startswith("受限类型"):
+                    value_x = (row[1].rect[0] + row[1].rect[2]) / 2
+                    started = compact = True
+                    continue
+                if "期初账面价值" in s:
+                    return
                 if s[:4] == ["账面余额", "账面价值", "受限类型", "受限情况"]:
                     value_x = (row[1].rect[0] + row[1].rect[2]) / 2
                     started = True
                     continue
-                if not started or len(s) < 3:
+                if not started or len(s) < 2:
                     continue
-                if not row[2].rect[0] <= value_x <= row[2].rect[2]:
-                    continue
-                if not all(re.fullmatch(r"[\d,]+\.\d{2}", a) for a in s[1:3]):
+                amount = next((c for c in row[1:] if c.rect[0] <= value_x <= c.rect[2]), None)
+                if amount is None or not re.fullmatch(r"[\d,]+\.\d{2}", amount.text):
                     continue
                 if s[0] == "合计":
-                    total = row[2]
+                    total = amount
                     # Report explicit totals even if a wrapped or blank cell
                     # prevents a reliable breakdown. Never add the opening column.
                     value = "期末账面价值合计 " + total.text + " 元"
@@ -112,6 +133,52 @@ def restricted_assets(doc):
                         refs = []
                     doc.put("restricted_assets", value, total, *refs, headers=[title], note="" if refs else "仅确认期末合计，明细请查原表。")
                     return
-                if len(s) >= 4 and re.search(r"抵押|质押|冻结|保证金|贴现|其他|受限|监管", s[3]):
-                    pieces.append(f"{s[0]} {s[2]} 元（{s[3]}）")
-                    refs.append(row[2])
+                desc = row.index(amount) + 1
+                if desc < len(s) and (compact or re.search(r"抵押|质押|冻结|保证金|贴现|其他|受限|监管", s[desc])):
+                    pieces.append(f"{s[0]} {amount.text} 元（{s[desc]}）")
+                    refs.append(amount)
+
+
+def closing_shares(doc):
+    """Use only the quantity under the closing column of a share movement table."""
+    from rag.evidence.native_report import SHARES, number
+
+    if "total_share_capital" in doc.results:
+        return
+    title = doc.find(r"(单位:股本次变动前.{0,50}本次变动后)")
+    if not title:
+        return
+    column = None
+    for p in range(title.page, min(title.page + 1, len(doc.pdf)) + 1):
+        for table in grid(doc, p):
+            for row in table:
+                for c in row:
+                    if c.text == "本次变动后":
+                        column = c.rect[0], c.rect[2]
+                if not column or not re.fullmatch(r"(?:三、)?股份总数", row[0].text):
+                    continue
+                closing = [c for c in row[1:] if column[0] <= (c.rect[0] + c.rect[2]) / 2 <= column[1]]
+                if len(closing) == 2 and re.fullmatch(SHARES, closing[0].text) and re.fullmatch(r"100(?:\.0+)?%", closing[1].text):
+                    doc.put("total_share_capital", str(number(closing[0].text)), closing[0], headers=[title, row[0]])
+                    return
+
+
+def guarantees(doc):
+    """Bind the combined balance to the unit in the same guarantee section."""
+    from rag.evidence.native_report import Hit
+
+    total = doc.find(r"(报告期末实际担保余额合计\(A4\+B4\+C4\)[\d,.]+实际担保总额\(即A4\+B4\+C4\)占公司净资产的比例[\d.]+%)")
+    if not total:
+        return
+    unit = doc.find(r"重大担保.{0,20}?单位:(万元|亿元|元)公司(?:及其子公司对外|对子公司的)担保情况", range(total.page, 0, -1))
+    if not unit or (unit.page == total.page and unit.start > total.start):
+        return
+    value, ratio = re.search(r"\)([\d,.]+)实际担保总额.+?比例([\d.]+)%", total.text).groups()
+    summary = f"期末实际担保余额 {value} {unit.text}，占净资产 {ratio}%"
+    hits = [total]
+    offset = total.start + len(total.text)
+    related = re.match(r"其中:为股东、实际控制人及其关联方提供担保的余额\(D\)([\d,]+(?:\.\d+)?)(?=直接或间接|担保总额|上述)", doc.read(total.page)[offset:])
+    if related:
+        hits.append(Hit(total.page, offset + related.start(1), related[1]))
+        summary += f"，其中为股东、实际控制人及其关联方提供担保 {related[1]} {unit.text}"
+    doc.put("external_guarantee", summary, *hits, headers=[unit])

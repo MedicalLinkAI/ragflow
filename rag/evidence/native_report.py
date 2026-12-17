@@ -12,7 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-VERSION = "native-annual-9"
+VERSION = "native-annual-10"
 MONEY = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 SHARES = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
 
@@ -527,6 +527,13 @@ class Report:
                     address = self.find(issuer + r"注册地和总部办公地址均为([^。;,]{3,72}[号室楼层])。")
             if address and not re.search(r"报告期|变更|变化|不适用|上年|是否|参见", address.text):
                 self.put("registered_address", address.text, address)
+        if "industry_classification" not in self.results:
+            issuer = r"公司的?基本情况.{0,65}?" + re.escape(self.results["company_name"]["value"]) + r".{0,600}?"
+            industry = self.find(issuer + r"(?:公司所处行业为|本集团[”\)]{0,2}处于)([^。;,]{2,32}行业)(?=[。;,])")
+            if not industry:
+                industry = self.find(r"公司所属行业及主营业务情况说明\(一\)行业属性1、([^。;,]{2,30}行业)发展状况")
+            if industry:
+                self.put("industry_classification", industry.text, industry)
         names = {
             "legal_representative": r"公司的法定代表人([A-Za-z][A-Za-z.’'·\-]{2,68})二、联系人",
             "controlling_shareholder": r"(?:本?公司母公司为|本?公司的控股股东为)([A-Za-z][A-Za-z.&'’\-]{1,68})(?=[,。;])",
@@ -537,6 +544,14 @@ class Report:
                 person = self.find(pattern)
                 if person:
                     self.put(key, self.display_name(person).removesuffix("先生").removesuffix("女士"), person)
+        if "actual_controller" not in self.results:
+            controller = self.find(r"本(?:企业|公司)(?:的)?最终控制方(?:是|为)([\u4e00-\u9fff]{2,28}?(?:监督管理委员会|管理委员会|人民政府))(?=[。;])")
+            if controller:
+                self.put("actual_controller", controller.text, controller)
+            else:
+                pair = self.find(r"本(?:企业|公司)(?:的)?最终控制方(?:是|为)([\u4e00-\u9fff·]{2,5}及[A-Za-z][A-Za-z'’.-]{2,50})(?=[。;]|其他说明:)")
+                if pair:
+                    self.put("actual_controller", self.display_name(pair).replace("及", "、", 1), pair)
         # A parent-company table can break immediately after the headings.
         # Require the company name to be the first data cell and also present in the shareholder list.
         if "controlling_shareholder" not in self.results:
@@ -574,7 +589,7 @@ class Report:
             "legal_representative": r"(?:公司的法定代表人|法定代表人:)([\u4e00-\u9fff·]{2,10}?)(?:注册地址|主管会计工作负责人)",
             "registered_capital": r"营业执照[。,]注册资本(?:为)?([\d,.]+(?:万)?元)(?=,股(?:份总数|本情况))",
             "industry_classification": r"本公司属(?:于)?([^。,;:]{2,40}?(?:行业|业))(?=[。,])",
-            "controlling_shareholder": r"(?:本?公司的?控股股东为|母公司对本企业的表决权比例)([^。;,:]{2,42}?有限公司)",
+            "controlling_shareholder": r"(?:本?公司的?控股股东为|母公司对本企业的表决权比例(?:\(%\))?)([^。;,:()]{2,42}?有限公司)",
             "actual_controller": r"(?:公司实际控制人为|实际控制人为|本企业最终控制方是)([\u4e00-\u9fff·]{2,36}?有限公司|[\u4e00-\u9fff·]{2,8}(?:、[\u4e00-\u9fff·]{2,8})*?)(?:夫妇)?[。;]",
         }
         for key, pattern in rules.items():
@@ -766,7 +781,7 @@ class Report:
 
         if "restricted_assets" not in self.results:
             restricted_assets(self)
-        no_aging = self.find(r"(无账龄超过(?:1|一)年(?:或逾期)?的重要其他应付款)")
+        no_aging = self.find(r"((?:无|期末不存在)账龄超过(?:1|一)年(?:或逾期)?的重要其他应付款)")
         if no_aging:
             self.put("other_payables_aging", no_aging.text, no_aging)
         aging = self.find(r"(账龄超过一年的其他应付款为人民币[\d,]+元.{0,100}?主要系[^。]{1,90})")

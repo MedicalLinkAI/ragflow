@@ -112,7 +112,7 @@ def aligned_rows(table):
 
 def restricted_assets(doc):
     """Use the end-of-period carrying value, allowing a table to continue on the next page."""
-    title = doc.find(r"(所有权或使用权受(?:到限制的|限)资产(?:√适用□不适用)?单位:(?:人民币)?元(?:币种:人民币)?项目期末(?:期初)?(?:账面余额)?账面价值受限类型)")
+    title = doc.find(r"(所有权或使用权受(?:到限制的|限)资产(?:√适用□不适用)?单位:(?:人民币)?元(?:币种:人民币)?项目期末(?:期初)?(?:账面余额)?账面价值受限(?:类型|(?=受限情况)))")
     unit = None
     if not title:
         title = doc.find(r"(所有权或使用权受(?:到限制的|限)资产项目期末账面余额账面价值受限类型受限情况)")
@@ -132,7 +132,8 @@ def restricted_assets(doc):
                 return
             if started and not any("账面价值" in c.text or abs(c.rect[0] - left) < 8 and abs(c.rect[2] - right) < 8 for row in table for c in row):
                 return
-            for row in aligned_rows(table):
+            rows = aligned_rows(table)
+            for index, row in enumerate(rows):
                 s = [c.text for c in row]
                 if s[:2] == ["项目", "期末账面价值"] and len(s) > 2 and s[2].startswith("受限类型"):
                     left, right = row[1].rect[0], row[1].rect[2]
@@ -141,7 +142,7 @@ def restricted_assets(doc):
                     continue
                 if "期初账面价值" in s:
                     return
-                if s[:3] == ["账面余额", "账面价值", "受限类型"] and len(s) > 3 and s[3] in ("受限情况", "受限"):
+                if len(s) > 3 and s[:2] == ["账面余额", "账面价值"] and s[2] in ("受限类型", "受限") and s[3] == "受限情况":
                     left, right = row[1].rect[0], row[1].rect[2]
                     value_x = (row[1].rect[0] + row[1].rect[2]) / 2
                     started = True
@@ -164,7 +165,12 @@ def restricted_assets(doc):
                     return
                 desc = row.index(amount) + 1
                 if desc < len(s) and (compact or re.search(r"抵押|质押|冻结|保证金|贴现|资产转移|其他|受限|监管|法定准备金", s[desc])):
-                    pieces.append(f"{s[0]} {amount.text} 元（{s[desc]}）")
+                    label = s[0]
+                    if label in ("固定", "无形") and index + 1 < len(rows):
+                        continuation = rows[index + 1]
+                        if len(continuation) == 1 and continuation[0].text == "资产" and abs(continuation[0].rect[0] - row[0].rect[0]) < 2:
+                            label += continuation[0].text
+                    pieces.append(f"{label} {amount.text} 元（{s[desc]}）")
                     refs.append(amount)
 
 
@@ -213,15 +219,22 @@ def closing_shares(doc):
     column = None
     for p in range(title.page, min(title.page + 1, len(doc.pdf)) + 1):
         for table in grid(doc, p):
-            for row in table:
+            for index, row in enumerate(table):
                 for c in row:
                     if c.text == "本次变动后":
                         column = c.rect[0], c.rect[2]
-                if not column or not re.fullmatch(r"(?:三、)?股份总数", row[0].text):
+                if not column:
+                    continue
+                labels = [row[0]]
+                if re.fullmatch(r"(?:三、)?股份总", row[0].text) and index + 1 < len(table):
+                    tail = table[index + 1]
+                    if len(tail) == 1 and tail[0].text == "数" and abs(tail[0].rect[0] - row[0].rect[0]) < 2:
+                        labels.append(tail[0])
+                if not re.fullmatch(r"(?:三、)?股份总数", "".join(cell.text for cell in labels)):
                     continue
                 closing = [c for c in row[1:] if column[0] <= (c.rect[0] + c.rect[2]) / 2 <= column[1]]
                 if len(closing) == 2 and re.fullmatch(SHARES + r"(?:\.0+)?", closing[0].text) and re.fullmatch(r"100(?:\.0+)?%?", closing[1].text):
-                    doc.put("total_share_capital", str(int(number(closing[0].text))), closing[0], headers=[title, row[0]])
+                    doc.put("total_share_capital", str(int(number(closing[0].text))), closing[0], headers=[title, *labels])
                     return
 
 
@@ -229,10 +242,10 @@ def guarantees(doc):
     """Bind the combined balance to the unit in the same guarantee section."""
     from rag.evidence.native_report import Hit
 
-    total = doc.find(r"(报告期末实际担保余额合计\(A4\+B4\+C4\)(?:人民币)?[\d,.]+(?:万元|亿元|元)?实际担保总额\(即A4\+B4\+C4\)占公司净资产的比例[\d.]+%)")
+    total = doc.find(r"(报告期末(?:实际|全部)担保余额合计\(A4\+B4\+C4\)(?:人民币)?[\d,.]+(?:万元|亿元|元)?(?:实际担保总额|全部担保余额)\(即A4\+B4\+C4\)占公司净资产的比例[\d.]+%)")
     if not total:
         return
-    match = re.search(r"\)(?:人民币)?([\d,.]+)(万元|亿元|元)?实际担保总额.+?比例([\d.]+)%", total.text)
+    match = re.search(r"\)(?:人民币)?([\d,.]+)(万元|亿元|元)?(?:实际担保总额|全部担保余额).+?比例([\d.]+)%", total.text)
     value, inline, ratio = match.groups()
     unit = Hit(total.page, total.start + match.start(2), inline) if inline else doc.find(r"重大担保.{0,20}?单位:(万元|亿元|元)公司(?:及其子公司对外|对子公司的)担保情况", range(total.page, 0, -1))
     if not unit and total.page > 1:

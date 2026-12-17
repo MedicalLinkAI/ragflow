@@ -23,6 +23,36 @@ def cell(text, x):
 
 
 class InterimTests(unittest.TestCase):
+    def test_issuer_names_and_combined_balance_wording(self):
+        rows = interim(
+            [
+                "本企业的母公司情况母公司名称注册地业务性质注册资本母公司对本企业的持股比例(%)母公司对本企业的表决权比例(%)虚构投资有限公司",
+                "本企业最终控制方是某市国有资产监督管理委员会。",
+                "公司基本情况虚构实验股份有限公司公司所处行业为设备行业。",
+                "重大担保单位:万元公司对子公司的担保情况",
+                "报告期末全部担保余额合计(A4+B4+C4)123.45全部担保余额(即A4+B4+C4)占公司净资产的比例15.62%",
+                "本期末不存在账龄超过1年的重要其他应付款。",
+            ]
+        )
+        self.assertEqual(rows["controlling_shareholder"]["value"], "虚构投资有限公司")
+        self.assertEqual(rows["actual_controller"]["value"], "某市国有资产监督管理委员会")
+        self.assertEqual(rows["industry_classification"]["value"], "设备行业")
+        self.assertIn("123.45 万元", rows["external_guarantee"]["value"])
+        self.assertIn("期末不存在账龄", rows["other_payables_aging"]["value"])
+
+    def test_closing_quantity_with_wrapped_label(self):
+        doc = Report([None])
+        doc.pages[1] = "单位:股本次变动前本次变动后"
+        doc.put = lambda key, value, *args, **kw: doc.results.update({key: value})
+        table = [
+            [Cell(1, "本次变动后", (30, 0, 50, 10))],
+            [cell("三、股份总", 0), cell("450", 10), cell("100%", 20), cell("460", 30), cell("100%", 40)],
+            [cell("数", 0)],
+        ]
+        with patch("rag.evidence.native_tables.grid", return_value=[table]):
+            closing_shares(doc)
+        self.assertEqual(doc.results["total_share_capital"], "460")
+
     def test_explicit_units_and_note_scoped_identity(self):
         rows = interim(
             [

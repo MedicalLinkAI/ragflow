@@ -37,6 +37,7 @@ from deepdoc.parser.pdf_parser import PlainParser, RAGFlowPdfParser, VisionParse
 from deepdoc.parser.tcadp_parser import TCADPParser
 from rag.app.naive import Docx
 from rag.flow.base import ProcessBase, ProcessParamBase
+from rag.flow.extractor.vl_ocr_endpoint import is_vl_ocr_model
 from rag.flow.parser.schema import ParserFromUpstream
 from rag.llm.cv_model import Base as VLM
 from rag.nlp import BULLET_PATTERN, bullets_category, docx_question_level, not_bullet
@@ -446,8 +447,8 @@ class Parser(ProcessBase):
                         bboxes.append({"text": section})
                 else:
                     bboxes.append({"text": section})
-        elif parse_method.startswith("Qwen/Qwen3-VL-30B-A3B-Instruct-FP8"):
-            # ── QwenVL parser routing (controlled by DSL parse_method, 大小写敏感) ──
+        elif is_vl_ocr_model(parse_method):
+            # ── QwenVL parser routing (controlled by DSL parse_method) ──
             # 模型端点/密钥直接用 parse_method 作 llm_name 查 tenant_llm 表
             from deepdoc.parser.qwen_vl_parser import QwenVLParser
             from rag.flow.extractor.vl_ocr_endpoint import resolve_vl_ocr_endpoint
@@ -465,10 +466,7 @@ class Parser(ProcessBase):
             _vl_limit = resolve_vl_limit(_vl_raw)
             set_vl_limit(_vl_limit)
             _page_conc = derived_sub_concurrency(_vl_limit) if _vl_raw is not None else None
-            _stdlib_logging.info(
-                f"[vl-rate-limit] DSL vl_global_concurrency={_vl_raw!r} -> limit={_vl_limit}, "
-                f"page_concurrency={_page_conc}"
-            )
+            _stdlib_logging.info(f"[vl-rate-limit] DSL vl_global_concurrency={_vl_raw!r} -> limit={_vl_limit}, page_concurrency={_page_conc}")
 
             api_endpoint, model_name, api_key = resolve_vl_ocr_endpoint(self._canvas.get_tenant_id(), parse_method)
             _allow_ert = bool(self._canvas.globals.get("allow_examination_report_table_text", False))
@@ -499,19 +497,19 @@ class Parser(ProcessBase):
                 bboxes.append(box)
             # Publish page_types to canvas so downstream Extractors know which pages
             # have mixed text+table content (examination_report_table_text)
-            if hasattr(pdf_parser, 'page_types') and pdf_parser.page_types:
+            if hasattr(pdf_parser, "page_types") and pdf_parser.page_types:
                 self._canvas.set_variable_value(
                     "page_types",
                     json.dumps(pdf_parser.page_types, ensure_ascii=False),
                 )
             # Publish HTML tables from ERT pages for downstream Extractor
-            if hasattr(pdf_parser, 'page_table_html') and pdf_parser.page_table_html:
+            if hasattr(pdf_parser, "page_table_html") and pdf_parser.page_table_html:
                 self._canvas.set_variable_value(
                     "page_table_html",
                     json.dumps(pdf_parser.page_table_html, ensure_ascii=False),
                 )
             # Publish table section classification (findings/conclusion per table)
-            if hasattr(pdf_parser, 'page_table_sections') and pdf_parser.page_table_sections:
+            if hasattr(pdf_parser, "page_table_sections") and pdf_parser.page_table_sections:
                 self._canvas.set_variable_value(
                     "page_table_sections",
                     json.dumps(pdf_parser.page_table_sections, ensure_ascii=False),
@@ -591,20 +589,15 @@ class Parser(ProcessBase):
                     if box.get("positions"):
                         p = box["positions"][0]  # (page_1based, x0, x1, top, bottom)
                         # position_tag uses 1-based page; positions are now also 1-based
-                        candidate_tag = "@@{}\t{}\t{}\t{}\t{}##".format(
-                            int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4])
-                        )
+                        candidate_tag = "@@{}\t{}\t{}\t{}\t{}##".format(int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]))
                         if candidate_tag in table_lookup:
                             box["row_positions"] = table_lookup[candidate_tag]["row_positions"]
                             box["layout_type"] = "table"
                             # ── DIAG-LOG-2: parser.py table_lookup 匹配后 ──
                             rp = box["row_positions"]
                             import logging as _stdlib_logging
-                            _stdlib_logging.info(
-                                f"[DIAG-PARSER] matched tag={candidate_tag} "
-                                f"row_positions len={len(rp)} "
-                                f"row[0]={rp[0]} row[-1]={rp[-1]}"
-                            )
+
+                            _stdlib_logging.info(f"[DIAG-PARSER] matched tag={candidate_tag} row_positions len={len(rp)} row[0]={rp[0]} row[-1]={rp[-1]}")
         else:
             if conf.get("parse_method"):
                 vision_model_config = get_model_config_by_type_and_name(self._canvas._tenant_id, LLMType.IMAGE2TEXT, conf["parse_method"])

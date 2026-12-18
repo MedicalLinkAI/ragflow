@@ -74,8 +74,14 @@ def _apply_model_family_policies(
     sanitized_gen_conf = deepcopy(gen_conf) if gen_conf else {}
     sanitized_kwargs = dict(request_kwargs) if request_kwargs else {}
 
+    # The internal DeepSeek v4.1-flash deployment disables thinking via the
+    # OpenAI-compatible `reasoning_effort` parameter. Keep it in gen_conf so it
+    # also reaches the streaming / tool-calling code paths, which do not
+    # forward request_kwargs.
+    if "deepseek" in model_name_lower:
+        sanitized_gen_conf["reasoning_effort"] = "none"
     # Qwen3 family disables thinking via chat_template_kwargs (vLLM native).
-    if "qwen3" in model_name_lower or "futurefab" in model_name_lower:
+    elif "qwen3" in model_name_lower or "futurefab" in model_name_lower:
         sanitized_kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
 
     if backend == "base":
@@ -168,6 +174,7 @@ class Base(ABC):
         allowed_conf = {
             "temperature",
             "max_completion_tokens",
+            "reasoning_effort",
             "top_p",
             "stream",
             "stream_options",

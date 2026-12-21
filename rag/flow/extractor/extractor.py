@@ -78,6 +78,13 @@ class Extractor(ProcessBase, LLM):
     # 27B 文本模型，两端实测 6 并发零排队，与 QwenVLParser.PAGE_CONCURRENCY 对齐。
     CHUNK_CONCURRENCY = 4
 
+    def _sys_prompt_and_msg(self, msg, args):
+        msg, system_prompt = super()._sys_prompt_and_msg(msg, args)
+        common_prompt = getattr(self._canvas, "extractor_common_prompt", "")
+        if common_prompt:
+            system_prompt = f"{system_prompt}\n\n{common_prompt}"
+        return msg, system_prompt
+
     async def _build_TOC(self, docs):
         self.callback(0.2,message="Start to generate table of content ...")
         docs = sorted(docs, key=lambda d:(

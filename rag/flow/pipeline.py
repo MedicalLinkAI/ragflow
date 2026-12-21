@@ -79,6 +79,11 @@ class Pipeline(Graph):
         if isinstance(dsl, dict):
             dsl = json.dumps(dsl, ensure_ascii=False)
         super().__init__(dsl, tenant_id, task_id, custom_header=custom_header)
+        self.extractor_common_prompt = self.dsl.get("extractor_common_prompt", "")
+        if "extractor_common_prompt" in self.dsl and (
+            not isinstance(self.extractor_common_prompt, str) or not self.extractor_common_prompt.strip()
+        ):
+            raise ValueError("extractor_common_prompt must be a non-empty string")
         if doc_id == CANVAS_DEBUG_DOC_ID:
             doc_id = None
         self._doc_id = doc_id

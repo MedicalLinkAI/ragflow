@@ -277,7 +277,7 @@ class EvidenceService:
         marker = self._read(attempt_key + ".started.json")
         if marker and json.loads(marker).get("request_hash") != request_hash:
             raise ValueError("attempt_identity_conflict")
-        prepared = build_packet(document, spec, body.get("retrieval_round", 0), token_counter=token_counter)
+        prepared = build_packet(document, spec, body.get("retrieval_round", 0), token_counter=token_counter, compact_native=native_deadline is not None)
         packet = prepared[0]
         signature = hashlib.sha256(
             b"".join((Path(__file__).parent / name).read_bytes() for name in ("typed.py", "v2_contract.py", "retrieval.py", "model_client.py", "engine.py", "facts.py", "native_refinement.py"))

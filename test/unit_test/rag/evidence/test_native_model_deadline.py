@@ -49,6 +49,28 @@ class NativeAttemptDeadlineTests(unittest.TestCase):
             self.run_request(handler, time.time() + 2.03)
         self.assertFalse(error.exception.retryable)
 
+    def test_compact_inputs_put_disclosed_values_before_nearby_headers(self):
+        from rag.evidence.retrieval import build_packet
+
+        sections = ["2025 年半年度报告"] + ["公司债券 信用评级" + "其他段落" * 1200] * 5
+        sections += ["本公司主体信用等级为AA+。", "其他附注"]
+        pages = [{"page_index": i, "width": 400, "height": 600, "tables": [], "lines": [{"id": f"page{i}", "text": text, "bbox": [10, 10, 300, 30]}]} for i, text in enumerate(sections)]
+        target = {
+            "id": "credit_rating",
+            "name": "信用评级",
+            "scope": "report",
+            "period_kind": "none",
+            "aliases": ["主体信用评级"],
+            "source_hints": ["信用评级", "公司债券"],
+            "execution": {"kind": "scalar", "fields": [{"key": "value", "label": "主体信用评级", "type": "text"}]},
+        }
+        original, _ = build_packet({"pages": pages}, target, token_counter=len)
+        compact, lookup = build_packet({"pages": pages}, target, token_counter=len, compact_native=True)
+        self.assertNotIn(7, original["coverage"]["selected_pages"])
+        self.assertIn(7, compact["coverage"]["selected_pages"])
+        self.assertLess(compact["input_token_estimate"], original["input_token_estimate"])
+        self.assertEqual(lookup["L7_0"][1]["bbox"], [10, 10, 300, 30])
+
     def test_absolute_deadline_is_only_allowed_for_native_requests(self):
         request = {"version": 2, "parse_version": "a" * 64, "metrics": [spec()], "execution_profile": PROFILE, "attempt_id": "a" * 32, "native_deadline_at": 123.45}
         with self.assertRaisesRegex(ValueError, "invalid_native_model_deadline"):

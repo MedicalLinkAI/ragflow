@@ -32,6 +32,19 @@ class NativeAttemptDeadlineTests(unittest.TestCase):
         self.assertEqual(calls[0]["max_tokens"], 8192)
         self.assertLessEqual(meta["deadline_seconds"], 73)
 
+    def test_futurefab_request_disables_thinking_in_the_gateway_body(self):
+        for deadline in (None, time.time() + 75):
+            with self.subTest(bounded=deadline is not None):
+
+                def handler(request):
+                    body = json.loads(request.content)
+                    self.assertEqual(body["model"], "Futurefab-MiniMax-M2.7")
+                    self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
+                    self.assertNotIn("extra_body", body)
+                    return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]})
+
+                self.run_request(handler, deadline)
+
     def test_expired_reservation_does_not_send_upstream(self):
         def handler(request):
             self.fail("Expired reservation made a model request")

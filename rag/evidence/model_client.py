@@ -68,7 +68,13 @@ class MiniMaxEvidenceClient:
                 response = await client.post(
                     self.base_url + "/chat/completions",
                     headers={"Authorization": "Bearer " + self.key},
-                    json={"model": PROFILE["model"], "max_tokens": max_tokens, "temperature": 0, "messages": messages},
+                    json={
+                        "model": PROFILE["model"],
+                        "max_tokens": max_tokens,
+                        "temperature": 0,
+                        "messages": messages,
+                        "chat_template_kwargs": {"enable_thinking": False},
+                    },
                 )
                 meta["http_status"] = response.status_code
                 if response.status_code != 200:

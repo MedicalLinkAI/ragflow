@@ -107,6 +107,7 @@ def _perform(tenant_id, dataset_id, document_id, operation, body):
                 "single_indicator": True,
                 "native_report": 1,
                 "native_model": True,
+                "native_model_deadline": True,
                 "typed_model_configured": bool(os.getenv("DOCFLOWAI_FIN_MODEL_BASE_URL") and os.getenv("DOCFLOWAI_FIN_MODEL_API_KEY")),
             },
         }

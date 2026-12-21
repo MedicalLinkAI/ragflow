@@ -230,6 +230,7 @@ class EvidenceService:
             raise ValueError("parse_version_mismatch")
         manifest = self._manifest()
         native_model = body.get("native_model", False)
+        native_deadline = body.get("native_deadline_at")
         if not native_model and not self._status(manifest)["complete"]:
             raise ValueError("evidence_document_incomplete")
         source_file = "native_lines.py" if native_model else "native_refinement.py"
@@ -283,6 +284,8 @@ class EvidenceService:
         ).hexdigest()
         if native_model:
             signature = digest([signature, "native_model", native_signature])
+        if native_deadline is not None:
+            signature = digest([signature, "bounded_native_recovery"])
         execution_hash = digest([self.parse_version, signature, VERSION, spec, body["execution_profile"], packet["packet_hash"]])
         key = self.prefix + "/typed/results/" + execution_hash + ".json"
         cached = self._read(key) if not body.get("bypass_cache") else None
@@ -308,8 +311,12 @@ class EvidenceService:
                     # failed. Never charge the same attempt again without a
                     # known outcome, even after its Redis lease is released.
                     raise ModelFailure("attempt_outcome_unknown", retryable=False)
+                if native_deadline is not None and native_deadline - time.time() <= 2:
+                    raise ModelFailure("native_model_deadline")
                 self._write(marker_key, encoded({"request_hash": request_hash, "packet_hash": packet["packet_hash"], "started_at": started}))
-                return (complete or (lambda item: MiniMaxEvidenceClient()(item)))(value)
+                if complete is not None:
+                    return complete(value)
+                return MiniMaxEvidenceClient(native_deadline_at=native_deadline)(value)
 
             try:
                 result = extract_typed(document, spec, guarded_complete, retrieval_round=body.get("retrieval_round", 0), token_counter=token_counter, prepared=prepared, force_model=native_model)

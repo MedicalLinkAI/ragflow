@@ -35,10 +35,11 @@ class ModelFailure(Exception):
 
 
 class MiniMaxEvidenceClient:
-    def __init__(self, *, transport=None):
+    def __init__(self, *, transport=None, native_deadline_at=None):
         self.base_url = os.getenv("DOCFLOWAI_FIN_MODEL_BASE_URL", "").rstrip("/")
         self.key = os.getenv("DOCFLOWAI_FIN_MODEL_API_KEY", "")
         self.transport = transport
+        self.native_deadline_at = native_deadline_at
         if not self.base_url or not self.key:
             raise ModelFailure("finance_model_connection_not_configured")
         if not self.base_url.startswith(("https://", "http://localhost", "http://127.0.0.1")):
@@ -52,14 +53,22 @@ class MiniMaxEvidenceClient:
 
         started = time.monotonic()
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": json.dumps(packet, ensure_ascii=False)}]
-        meta = {"model": PROFILE["model"], "max_tokens": PROFILE["max_tokens"], "deadline_seconds": PROFILE["deadline_seconds"], "prompt_hash": digest(messages)}
+        deadline = PROFILE["deadline_seconds"]
+        max_tokens = PROFILE["max_tokens"]
+        if self.native_deadline_at is not None:
+            # Reserve time for the validated result and its evidence to be persisted.
+            deadline = min(deadline, 38, self.native_deadline_at - time.time() - 2)
+            max_tokens = min(max_tokens, 8192)
+            if deadline <= 0:
+                raise ModelFailure("native_model_deadline")
+        meta = {"model": PROFILE["model"], "max_tokens": max_tokens, "deadline_seconds": deadline, "prompt_hash": digest(messages)}
 
         async def perform():
-            async with httpx.AsyncClient(timeout=httpx.Timeout(300, connect=10), transport=self.transport) as client:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(deadline, connect=min(10, deadline)), transport=self.transport) as client:
                 response = await client.post(
                     self.base_url + "/chat/completions",
                     headers={"Authorization": "Bearer " + self.key},
-                    json={"model": PROFILE["model"], "max_tokens": PROFILE["max_tokens"], "temperature": 0, "messages": messages},
+                    json={"model": PROFILE["model"], "max_tokens": max_tokens, "temperature": 0, "messages": messages},
                 )
                 meta["http_status"] = response.status_code
                 if response.status_code != 200:
@@ -82,10 +91,12 @@ class MiniMaxEvidenceClient:
                 return reply, {**meta, "seconds": round(time.monotonic() - started, 3)}
 
         try:
-            return await asyncio.wait_for(perform(), timeout=PROFILE["deadline_seconds"])
+            return await asyncio.wait_for(perform(), timeout=deadline)
         except ModelFailure:
             raise
-        except (httpx.RequestError, TimeoutError) as error:
+        except (httpx.RequestError, asyncio.TimeoutError, TimeoutError) as error:
+            if self.native_deadline_at is not None and isinstance(error, (httpx.TimeoutException, asyncio.TimeoutError, TimeoutError)):
+                raise ModelFailure("native_model_deadline", meta=meta) from None
             raise ModelFailure("model_transport_" + type(error).__name__, retryable=True, meta=meta) from None
         except (ValueError, KeyError, IndexError, TypeError):
             raise ModelFailure("model_protocol_invalid", retryable=True, meta=meta) from None

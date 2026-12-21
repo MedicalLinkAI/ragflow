@@ -27,10 +27,10 @@ class NativeAttemptDeadlineTests(unittest.TestCase):
             calls.append(json.loads(request.content))
             return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]})
 
-        _, meta = self.run_request(handler, time.time() + 40)
+        _, meta = self.run_request(handler, time.time() + 75)
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0]["max_tokens"], 8192)
-        self.assertLessEqual(meta["deadline_seconds"], 38)
+        self.assertLessEqual(meta["deadline_seconds"], 73)
 
     def test_expired_reservation_does_not_send_upstream(self):
         def handler(request):

@@ -57,7 +57,7 @@ class MiniMaxEvidenceClient:
         max_tokens = PROFILE["max_tokens"]
         if self.native_deadline_at is not None:
             # Reserve time for the validated result and its evidence to be persisted.
-            deadline = min(deadline, 38, self.native_deadline_at - time.time() - 2)
+            deadline = min(deadline, 73, self.native_deadline_at - time.time() - 2)
             max_tokens = min(max_tokens, 8192)
             if deadline <= 0:
                 raise ModelFailure("native_model_deadline")

@@ -9,11 +9,9 @@
 #   - 不裁剪图片（positions 后4位全为 0，无有效裁剪框）
 #   - 文本已由 QwenVLParser 提取，不需要再做 text-only OCR
 
-import base64
 import asyncio
 import json
 import logging
-import os
 import re
 import time
 
@@ -26,12 +24,25 @@ import requests
 # ── LaTeX 符号替换（LLM 输出单位/名称常带 LaTeX 转义，如 $\mu$mol/L）──
 
 _LATEX_SYMBOL_MAP = {
-    "mu": "μ", "micro": "μ",
-    "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ",
-    "times": "×", "cdot": "·", "div": "÷",
-    "leq": "≤", "le": "≤", "geq": "≥", "ge": "≥",
-    "uparrow": "↑", "downarrow": "↓",
-    "approx": "≈", "pm": "±", "degree": "°", "circ": "°",
+    "mu": "μ",
+    "micro": "μ",
+    "alpha": "α",
+    "beta": "β",
+    "gamma": "γ",
+    "delta": "δ",
+    "times": "×",
+    "cdot": "·",
+    "div": "÷",
+    "leq": "≤",
+    "le": "≤",
+    "geq": "≥",
+    "ge": "≥",
+    "uparrow": "↑",
+    "downarrow": "↓",
+    "approx": "≈",
+    "pm": "±",
+    "degree": "°",
+    "circ": "°",
 }
 
 _LATEX_PATTERN = re.compile(r"\$?\\([a-zA-Z]+)\$?")
@@ -64,6 +75,7 @@ def _detex_items(items: list) -> None:
 
 # ── 坐标定位 Prompt（复用 qwen30b_ocr 的逻辑）──
 
+
 def _build_table_prompt(item_names: list) -> str:
     """根据已知检验项名称列表，生成定位坐标的 prompt。"""
     names_str = "、".join(item_names)
@@ -83,14 +95,14 @@ def _build_table_prompt(item_names: list) -> str:
         "## 严格JSON格式要求\n"
         "直接输出JSON数组，每个元素只包含text和bbox两个字段，不要添加任何其他字段。\n"
         "正确示例：\n"
-        '[\n'
+        "[\n"
         '  {"text": "C反应蛋白", "bbox": [100, 200, 400, 230]},\n'
         '  {"text": "白细胞计数", "bbox": [100, 250, 400, 280]}\n'
-        ']\n'
+        "]\n"
         "错误示例（禁止额外字段）：\n"
-        '[\n'
+        "[\n"
         '  {"text": "C反应蛋白", "bbox": [100, 200, 400, 230], "label": "检验项"}\n'
-        ']\n'
+        "]\n"
         "请直接输出纯JSON数组，不要用markdown代码块包裹。"
     )
 
@@ -121,14 +133,14 @@ def _build_coord_prompt(text_lines: list) -> str:
         "## 严格JSON格式要求\n"
         "直接输出JSON数组，每个元素只包含text和bbox两个字段，不要添加任何其他字段。\n"
         "正确示例：\n"
-        '[\n'
+        "[\n"
         '  {"text": "性别：女", "bbox": [100, 200, 250, 230]},\n'
         '  {"text": "年龄：68岁", "bbox": [100, 250, 270, 280]}\n'
-        ']\n'
+        "]\n"
         "错误示例（禁止额外字段）：\n"
-        '[\n'
+        "[\n"
         '  {"text": "性别：女", "bbox": [100, 200, 250, 230], "label": "个人信息"}\n'
-        ']\n'
+        "]\n"
         "请直接输出纯JSON数组，不要用markdown代码块包裹。"
     )
 
@@ -155,10 +167,15 @@ def _call_qwen30b_coord(img_bytes: bytes, prompt: str, tag: str, endpoint_cfg: t
     img_bytes = downscale_vl_image(img_bytes)
     payload = {
         "model": model_name,
-        "messages": [{"role": "user", "content": [
-            {"type": "image_url", "image_url": {"url": vl_image_data_url(img_bytes)}},
-            {"type": "text", "text": prompt},
-        ]}],
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": vl_image_data_url(img_bytes)}},
+                    {"type": "text", "text": prompt},
+                ],
+            }
+        ],
         "max_tokens": 8192,
         "temperature": 0,
     }
@@ -166,11 +183,7 @@ def _call_qwen30b_coord(img_bytes: bytes, prompt: str, tag: str, endpoint_cfg: t
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
-    logging.info(
-        f"{tag} coord API call start, page={page_num}, endpoint={api_endpoint}, "
-        f"model={model_name}, img_bytes={len(img_bytes)}, prompt_len={len(prompt)}\n"
-        f"{tag} coord prompt:\n{prompt}"
-    )
+    logging.info(f"{tag} coord API call start, page={page_num}, endpoint={api_endpoint}, model={model_name}, img_bytes={len(img_bytes)}, prompt_len={len(prompt)}\n{tag} coord prompt:\n{prompt}")
     # 进程级 VL 全局限流：防止 chunk 级并发叠加打爆 vLLM prefill
     from rag.flow.extractor.vl_rate_limit import acquire_vl_slot, release_vl_slot
     from rag.flow.extractor.vl_engine_retry import post_with_engine_retry
@@ -228,10 +241,7 @@ def _call_qwen30b_coord(img_bytes: bytes, prompt: str, tag: str, endpoint_cfg: t
         if text and bbox:
             valid_items.append({"text": text, "bbox": bbox})
 
-    logging.info(
-        f"{tag} coord API: raw_items={len(raw_items)}, valid_items={len(valid_items)}, "
-        f"elapsed={elapsed:.1f}s"
-    )
+    logging.info(f"{tag} coord API: raw_items={len(raw_items)}, valid_items={len(valid_items)}, elapsed={elapsed:.1f}s")
     # 逐条 item 日志已去重：上方 raw response 全文已含全部 text/bbox
     return valid_items, elapsed, "ok"
 
@@ -281,14 +291,16 @@ def _strip_bbox_tags(text: str) -> str:
 
 def _fix_tabular_colspec(latex: str, max_cols: int = 20) -> str:
     """Collapse degenerate tabular column specs like {l l l l l ... (500+)}."""
+
     def _replace_colspec(m: re.Match) -> str:
         spec = m.group(2)
-        cols = re.findall(r'[lcrpmbX]', spec)
+        cols = re.findall(r"[lcrpmbX]", spec)
         if len(cols) > max_cols:
             return f"{m.group(1)}{{{('c' * max_cols)}}}"
         return m.group(0)
+
     return re.sub(
-        r'(\\begin\{tabular\*?\})\{([^}]{30,})\}',
+        r"(\\begin\{tabular\*?\})\{([^}]{30,})\}",
         _replace_colspec,
         latex,
     )
@@ -373,21 +385,18 @@ def _render_page_image(doc_id: str, page_num_0based: int, tag: str):
     page = pdf_doc[page_num_0based]
     page_w = page.rect.width
     page_h = page.rect.height
-    dpi = 200
-    zoom = dpi / 72.0
-    mat = fitz.Matrix(zoom, zoom)
-    pix = page.get_pixmap(matrix=mat)
+    from rag.flow.extractor.vl_image_prep import render_vl_pdf_page
+
+    pix = render_vl_pdf_page(page)
     img_bytes = pix.tobytes("png")
     pdf_doc.close()
 
-    logging.info(
-        f"{tag} page={page_num_0based}, rect={page_w:.0f}x{page_h:.0f}, "
-        f"img=({pix.width}x{pix.height}), dpi={dpi}"
-    )
+    logging.info(f"{tag} page={page_num_0based}, rect={page_w:.0f}x{page_h:.0f}, img=({pix.width}x{pix.height})")
     return img_bytes, page_w, page_h
 
 
 # ── LabReport 处理（用 item name 定位坐标，不裁剪，支持多页） ──
+
 
 async def process_table(ext, ck: dict, llm_name: str):
     """Process LabReport chunks when OCR_PARSER=qwen-vl.
@@ -422,13 +431,9 @@ async def process_table(ext, ck: dict, llm_name: str):
                 page_positions.setdefault(pn, []).append(p)
         sorted_pages = sorted(page_positions.keys())
 
-        
-        logging.info(
-            f"{TAG} ═══ START ═══ doc_id={ck.get('doc_id')}, "
-            f"pages={sorted_pages}"
-        )
+        logging.info(f"{TAG} ═══ START ═══ doc_id={ck.get('doc_id')}, pages={sorted_pages}")
         logging.info(f"{TAG} positions ： {positions}")
-        
+
         b, n = File2DocumentService.get_storage_address(doc_id=doc_id)
         pdf_bytes = settings.STORAGE_IMPL.get(b, n)
         if not pdf_bytes:
@@ -436,26 +441,20 @@ async def process_table(ext, ck: dict, llm_name: str):
             return
 
         pdf_doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        dpi = 200
-        zoom = dpi / 72.0
-        mat = fitz.Matrix(zoom, zoom)
+        from rag.flow.extractor.vl_image_prep import render_vl_pdf_page
 
         page_img_data = {}  # pn → (img_bytes, page_w, page_h)
         for pn in sorted_pages:
-            pn_0based = pn  # positions are 1-based, fitz needs 0-based
-            if pn_0based < 0 or pn_0based >= len(pdf_doc):
+            if pn < 0 or pn >= len(pdf_doc):
                 logging.warning(f"{TAG} page={pn} out of range (total={len(pdf_doc)}), skipping")
                 continue
-            page = pdf_doc[pn_0based]
+            page = pdf_doc[pn]
             page_w = page.rect.width
             page_h = page.rect.height
-            pix = page.get_pixmap(matrix=mat)
+            pix = render_vl_pdf_page(page)
             img_bytes = pix.tobytes("png")
             page_img_data[pn] = (img_bytes, page_w, page_h)
-            logging.info(
-                f"{TAG} page={pn}, rect={page_w:.0f}x{page_h:.0f}, "
-                f"img=({pix.width}x{pix.height})"
-            )
+            logging.info(f"{TAG} page={pn}, rect={page_w:.0f}x{page_h:.0f}, img=({pix.width}x{pix.height})")
         pdf_doc.close()
 
         if not page_img_data:
@@ -488,9 +487,7 @@ async def process_table(ext, ck: dict, llm_name: str):
                 continue
 
             # Strip BBOX tags before sending to LLM
-            page_latex_clean = "\n".join(
-                _strip_bbox_tags(line) for line in page_latex.split("\n") if _strip_bbox_tags(line)
-            )
+            page_latex_clean = "\n".join(_strip_bbox_tags(line) for line in page_latex.split("\n") if _strip_bbox_tags(line))
             # Fix degenerate column specs (VLM hallucination)
             page_latex_clean = _fix_tabular_colspec(page_latex_clean)
             if not page_latex_clean:
@@ -499,10 +496,7 @@ async def process_table(ext, ck: dict, llm_name: str):
 
             # ── Step B: LaTeX → JSON (LLM extraction) ──
             inputs = ext.get_input_elements()
-            chunks_key = next(
-                (k for k, v in inputs.items() if isinstance(v.get("value"), list)),
-                "text"
-            )
+            chunks_key = next((k for k, v in inputs.items() if isinstance(v.get("value"), list)), "text")
             args = {chunks_key: page_latex_clean}
             # Ensure 'text' key always has content (prompt templates reference {text})
             if chunks_key != "text":
@@ -559,9 +553,7 @@ async def process_table(ext, ck: dict, llm_name: str):
                 continue
             page_item_names.setdefault(src_pn, []).append(name)
 
-        logging.info(
-            f"{TAG} coord grouping: { {pn: len(names) for pn, names in page_item_names.items()} }"
-        )
+        logging.info(f"{TAG} coord grouping: { {pn: len(names) for pn, names in page_item_names.items()} }")
 
         for pn, names in page_item_names.items():
             if pn not in page_img_data:
@@ -573,9 +565,7 @@ async def process_table(ext, ck: dict, llm_name: str):
             img_bytes, page_w, page_h = page_img_data[pn]
             table_prompt = _build_table_prompt(names)
             # 同步 requests 调用推到线程，避免阻塞事件loop影响chunk级并发
-            ocr_items, coord_elapsed, coord_status = await asyncio.to_thread(
-                _call_qwen30b_coord, img_bytes, table_prompt, TAG, endpoint_cfg, pn
-            )
+            ocr_items, coord_elapsed, coord_status = await asyncio.to_thread(_call_qwen30b_coord, img_bytes, table_prompt, TAG, endpoint_cfg, pn)
             if coord_status == "ok" and ocr_items:
                 scale_x = page_w / 1000.0
                 scale_y = page_h / 1000.0
@@ -588,19 +578,10 @@ async def process_table(ext, ck: dict, llm_name: str):
                     for item in ocr_items:
                         raw_bboxes.append(list(item["bbox"]))
                 else:
-                    logging.warning(
-                        f"{TAG} page={pn} coord count mismatch: "
-                        f"names={len(names)}, items={len(ocr_items)}, "
-                        f"fallback to name lookup"
-                    )
-                    coord_lookup = {
-                        it["text"]: it["bbox"] for it in ocr_items
-                    }
+                    logging.warning(f"{TAG} page={pn} coord count mismatch: names={len(names)}, items={len(ocr_items)}, fallback to name lookup")
+                    coord_lookup = {it["text"]: it["bbox"] for it in ocr_items}
                     for name in names:
-                        bbox = (
-                            coord_lookup.get(name)
-                            or _fuzzy_lookup_bbox(name, coord_lookup)
-                        )
+                        bbox = coord_lookup.get(name) or _fuzzy_lookup_bbox(name, coord_lookup)
                         raw_bboxes.append(list(bbox) if bbox else None)
 
                 matched = 0
@@ -610,15 +591,12 @@ async def process_table(ext, ck: dict, llm_name: str):
                         right = bbox[2] * scale_x
                         top = bbox[1] * scale_y
                         bottom = bbox[3] * scale_y
-                        all_row_positions.append([pn+1, left, right, top, bottom])
+                        all_row_positions.append([pn + 1, left, right, top, bottom])
                         matched += 1
                     else:
                         all_row_positions.append([0, 0, 0, 0, 0])
 
-                logging.info(
-                    f"{TAG} page={pn} coord: matched {matched}/{len(names)}, "
-                    f"time={coord_elapsed:.1f}s"
-                )
+                logging.info(f"{TAG} page={pn} coord: matched {matched}/{len(names)}, time={coord_elapsed:.1f}s")
             else:
                 logging.warning(f"{TAG} page={pn} coord failed: {coord_status}")
                 for _ in names:
@@ -647,19 +625,21 @@ async def process_table(ext, ck: dict, llm_name: str):
         # ── Save results ──
         extracted_data = {**merge_page_common_fields(page_common_fields), "items": all_items}
         ck["row_positions"] = all_row_positions
-        headers = table_header_text(page_text_map)
-        # Headers retain page-level evidence; item coordinates remain separate.
-        ck["positions"] = [[pn + 1, 0, 0, 0, 0] for pn in sorted_pages] if headers else []
-        ck["content_with_weight"] = (headers + "\n" if headers else "") + html_table
+        headers = []
+        evidence_pages = set(all_item_pages)
+        for pn, text in sorted(page_text_map.items()):
+            if header := table_header_text({pn: text}):
+                headers.append(header)
+                evidence_pages.add(pn)
+        # The indexer converts chunk positions to one-based pages. Row positions are already one-based.
+        ck["positions"] = [[pn, 0, 0, 0, 0] for pn in sorted(evidence_pages)]
+        ck["content_with_weight"] = "\n".join([*headers, html_table])
         ck["text"] = ck["content_with_weight"]
         ck[ext._param.field_name] = json.dumps(extracted_data, ensure_ascii=False)
 
         total_matched = sum(1 for rp in all_row_positions if rp[0] != 0)
         elapsed = time.time() - t_start
-        logging.info(
-            f"{TAG} ═══ DONE ═══ items={len(all_items)}, matched={total_matched}, "
-            f"pages={len(page_img_data)}, time={elapsed:.1f}s"
-        )
+        logging.info(f"{TAG} ═══ DONE ═══ items={len(all_items)}, matched={total_matched}, pages={len(page_img_data)}, time={elapsed:.1f}s")
 
     except json.JSONDecodeError as e:
         logging.warning(f"{TAG} JSON parse error: {e}")
@@ -668,6 +648,7 @@ async def process_table(ext, ck: dict, llm_name: str):
 
 
 # ── 非 LabReport 文本处理（用文本行定位坐标，不裁剪） ──
+
 
 async def process_text(ext, ck: dict, llm_name: str):
     """Process non-LabReport chunks when OCR_PARSER=qwen-vl.
@@ -695,10 +676,7 @@ async def process_text(ext, ck: dict, llm_name: str):
         classify_data = json.loads(classify_raw) if isinstance(classify_raw, str) and classify_raw else {}
         rec_type = classify_data.get("type", "")
 
-        logging.info(
-            f"{TAG} ═══ START ═══ type={rec_type}, "
-            f"doc_id={ck.get('doc_id')}"
-        )
+        logging.info(f"{TAG} ═══ START ═══ type={rec_type}, doc_id={ck.get('doc_id')}")
 
         # ── Step 1: Get text, strip BBOX tags → text lines ──
         raw_text = ck.get("text", "")
@@ -738,10 +716,7 @@ async def process_text(ext, ck: dict, llm_name: str):
             return
 
         sorted_pages = sorted(page_text_lines.keys())
-        logging.info(
-            f"{TAG} page grouping: {sorted_pages}, "
-            f"lines per page: {[len(page_text_lines[p]) for p in sorted_pages]}"
-        )
+        logging.info(f"{TAG} page grouping: {sorted_pages}, lines per page: {[len(page_text_lines[p]) for p in sorted_pages]}")
 
         # ── Step 2a: ERT — read HTML tables from canvas, build summaries ──
         # For ExaminationReport chunks on examination_report_table_text pages,
@@ -774,6 +749,7 @@ async def process_text(ext, ck: dict, llm_name: str):
 
         if _allow_ert and _page_table_html and rec_type == "ExaminationReport":
             from rag.flow.extractor._table_extract import html_parse_all_tables
+
             # Only process pages that belong to this chunk
             chunk_page_set = set(sorted_pages)
             for page_idx_str, html_list in sorted(_page_table_html.items(), key=lambda x: int(x[0])):
@@ -807,10 +783,7 @@ async def process_text(ext, ck: dict, llm_name: str):
                 text_lines.append("（以下为页面中提取的结构化表格，已单独存储，请勿将表格数据填入 findings/conclusion）")
                 text_lines.extend(summary_lines)
 
-            logging.info(
-                f"{TAG} ERT: {len(_ert_tables_cells)} tables from canvas, "
-                f"sections={_ert_page_table_sections}"
-            )
+            logging.info(f"{TAG} ERT: {len(_ert_tables_cells)} tables from canvas, sections={_ert_page_table_sections}")
 
         # Render page images (no cropping)
         page_img_data = {}  # pn → (img_bytes, page_w, page_h)
@@ -829,10 +802,7 @@ async def process_text(ext, ck: dict, llm_name: str):
             logging.warning(f"{TAG} assembled_text is empty after stripping, skip LLM extraction")
             return
         inputs = ext.get_input_elements()
-        chunks_key = next(
-            (k for k, v in inputs.items() if isinstance(v.get("value"), list)),
-            "text"
-        )
+        chunks_key = next((k for k, v in inputs.items() if isinstance(v.get("value"), list)), "text")
         args = {chunks_key: assembled_text}
         # Ensure 'text' key always has content (prompt templates reference {text})
         if chunks_key != "text":
@@ -886,11 +856,7 @@ async def process_text(ext, ck: dict, llm_name: str):
                 else:
                     findings_tables.append(td)
 
-            logging.info(
-                f"{TAG} ERT table classification via page_table_sections: "
-                f"sections={_ert_page_table_sections}, "
-                f"findings={len(findings_tables)}, conclusion={len(conclusion_tables)}"
-            )
+            logging.info(f"{TAG} ERT table classification via page_table_sections: sections={_ert_page_table_sections}, findings={len(findings_tables)}, conclusion={len(conclusion_tables)}")
 
             extracted_data["findings_table_json"] = {"tables": findings_tables}
             extracted_data["conclusion_table_json"] = {"tables": conclusion_tables}
@@ -899,23 +865,10 @@ async def process_text(ext, ck: dict, llm_name: str):
         # Store table data as top-level chunk fields for ES persistence
         # (extracted_data serializes to ck[field_name] string, but frontend needs separate fields)
         if _ert_tables_cells and rec_type == "ExaminationReport":
-            ck["findings_table_json"] = {
-                "tables": [{"rows": td} for td in findings_tables]
-            }
-            ck["conclusion_table_json"] = {
-                "tables": [{"rows": td} for td in conclusion_tables]
-            }
-            print(
-                f"{TAG} Setting top-level ES fields: "
-                f"findings_table_json={len(findings_tables)} tables, "
-                f"conclusion_table_json={len(conclusion_tables)} tables",
-                flush=True
-            )
-            logging.info(
-                f"{TAG} Setting top-level ES fields: "
-                f"findings_table_json={len(findings_tables)} tables, "
-                f"conclusion_table_json={len(conclusion_tables)} tables"
-            )
+            ck["findings_table_json"] = {"tables": [{"rows": td} for td in findings_tables]}
+            ck["conclusion_table_json"] = {"tables": [{"rows": td} for td in conclusion_tables]}
+            print(f"{TAG} Setting top-level ES fields: findings_table_json={len(findings_tables)} tables, conclusion_table_json={len(conclusion_tables)} tables", flush=True)
+            logging.info(f"{TAG} Setting top-level ES fields: findings_table_json={len(findings_tables)} tables, conclusion_table_json={len(conclusion_tables)} tables")
         else:
             ck["findings_table_json"] = {"tables": []}
             ck["conclusion_table_json"] = {"tables": []}
@@ -948,14 +901,9 @@ async def process_text(ext, ck: dict, llm_name: str):
 
             coord_prompt = _build_coord_prompt(lines)
             # 同步 requests 调用推到线程，避免阻塞事件loop影响chunk级并发
-            ocr_items, api_elapsed, status = await asyncio.to_thread(
-                _call_qwen30b_coord, img_bytes, coord_prompt, TAG, endpoint_cfg, pn
-            )
+            ocr_items, api_elapsed, status = await asyncio.to_thread(_call_qwen30b_coord, img_bytes, coord_prompt, TAG, endpoint_cfg, pn)
             if status != "ok" or not ocr_items:
-                logging.warning(
-                    f"{TAG} page={pn} coord failed: {status}, "
-                    f"adding {len(lines)} placeholder(s)"
-                )
+                logging.warning(f"{TAG} page={pn} coord failed: {status}, adding {len(lines)} placeholder(s)")
                 for _ in lines:
                     new_positions.append([pn, 0, 0, 0, 0])
                 continue
@@ -972,22 +920,13 @@ async def process_text(ext, ck: dict, llm_name: str):
                     raw_bboxes.append(list(item["bbox"]))
             else:
                 # Counts differ — warn and fall back to name lookup
-                logging.warning(
-                    f"{TAG} page={pn} coord count mismatch: "
-                    f"lines={len(lines)}, items={len(ocr_items)}, "
-                    f"fallback to name lookup"
-                )
-                coord_lookup = {
-                    it["text"]: it["bbox"] for it in ocr_items
-                }
+                logging.warning(f"{TAG} page={pn} coord count mismatch: lines={len(lines)}, items={len(ocr_items)}, fallback to name lookup")
+                coord_lookup = {it["text"]: it["bbox"] for it in ocr_items}
                 for idx, text_line in enumerate(lines):
                     if idx < len(ocr_items):
                         raw_bboxes.append(list(ocr_items[idx]["bbox"]))
                     else:
-                        bbox = (
-                            coord_lookup.get(text_line)
-                            or _fuzzy_lookup_bbox(text_line, coord_lookup)
-                        )
+                        bbox = coord_lookup.get(text_line) or _fuzzy_lookup_bbox(text_line, coord_lookup)
                         raw_bboxes.append(list(bbox) if bbox else None)
 
             matched = sum(1 for b in raw_bboxes if b is not None)
@@ -1001,10 +940,7 @@ async def process_text(ext, ck: dict, llm_name: str):
                 else:
                     new_positions.append([pn, 0, 0, 0, 0])
 
-            logging.info(
-                f"{TAG} page={pn} — {matched}/{len(lines)} coords, "
-                f"api_time={api_elapsed:.1f}s"
-            )
+            logging.info(f"{TAG} page={pn} — {matched}/{len(lines)} coords, api_time={api_elapsed:.1f}s")
 
         # Add placeholder positions for table summary lines appended to text_lines
         if _ert_summary_line_count > 0 and sorted_pages:
@@ -1019,10 +955,7 @@ async def process_text(ext, ck: dict, llm_name: str):
         # ── Step 5: Save extracted_data ──
         ck[ext._param.field_name] = json.dumps(extracted_data, ensure_ascii=False)
         elapsed = time.time() - t_start
-        logging.info(
-            f"{TAG} ═══ DONE ═══ {len(new_positions)} positions, "
-            f"pages={len(sorted_pages)}, time={elapsed:.1f}s"
-        )
+        logging.info(f"{TAG} ═══ DONE ═══ {len(new_positions)} positions, pages={len(sorted_pages)}, time={elapsed:.1f}s")
 
     except json.JSONDecodeError as e:
         logging.warning(f"{TAG} JSON parse error: {e}")

@@ -7,7 +7,6 @@
 #
 from __future__ import annotations
 
-import base64
 import html
 import json
 import logging
@@ -22,11 +21,9 @@ _logger = logging.getLogger("qwen_vl_parser")
 # 归因实现统一在 common.log_tag（零依赖），不再经 qwen_vl_ocr 导入
 from common.log_tag import build_log_tag as _build_log_tag
 
-import os
 import re
 from io import BytesIO
 from os import PathLike
-from pathlib import Path
 from typing import Any, Callable, Optional, Union
 
 import pdfplumber
@@ -49,34 +46,34 @@ ParseResult = tuple[list[SectionTuple], list]
 # ── Prompts ────────────────────────────────────────────────────────
 
 CLASSIFY_PROMPT = (
-    '判断这张图片的主体内容类型，并提取报告时间。\n'
-    '\n'
+    "判断这张图片的主体内容类型，并提取报告时间。\n"
+    "\n"
     '输出 JSON 格式：{"type": "table" 或 "text", "report_date": "YYYY-MM-DD 或 null"}\n'
-    '\n'
-    'type 判断规则：\n'
-    '输出 table 的条件（必须同时满足）：\n'
-    '- 这是一份检验报告单/化验单（如血常规、尿常规、生化检验、免疫检验等）\n'
-    '- 内容以检验指标表格为主体（有序号、项目名称、结果、参考值、单位等列）\n'
-    '\n'
-    '输出 text 的情况（以下全部归为 text）：\n'
-    '- 门诊病历、入院记录、出院记录、病程记录\n'
-    '- 处方、购药单\n'
-    '- 收费票据、发票、收据（即使有费用明细表格）\n'
-    '- 诊断证明、诊断报告、检查报告单（影像/病理/心电图/肝功能等）\n'
-    '- 功能检查报告单（肺功能、骨密度、肌电图、脑电图、听力、眼底等，即使含参数表格也归 text）\n'
-    '- 各种靶向药、基因检测、变异检测、免疫检测\n'
-    '- 其他非检验报告的医疗文档\n'
-    '\n'
-    'report_date 提取规则：\n'
-    '- 仅当 type 为 table 时提取，否则填 null\n'
+    "\n"
+    "type 判断规则：\n"
+    "输出 table 的条件（必须同时满足）：\n"
+    "- 这是一份检验报告单/化验单（如血常规、尿常规、生化检验、免疫检验等）\n"
+    "- 内容以检验指标表格为主体（有序号、项目名称、结果、参考值、单位等列）\n"
+    "\n"
+    "输出 text 的情况（以下全部归为 text）：\n"
+    "- 门诊病历、入院记录、出院记录、病程记录\n"
+    "- 处方、购药单\n"
+    "- 收费票据、发票、收据（即使有费用明细表格）\n"
+    "- 诊断证明、诊断报告、检查报告单（影像/病理/心电图/肝功能等）\n"
+    "- 功能检查报告单（肺功能、骨密度、肌电图、脑电图、听力、眼底等，即使含参数表格也归 text）\n"
+    "- 各种靶向药、基因检测、变异检测、免疫检测\n"
+    "- 其他非检验报告的医疗文档\n"
+    "\n"
+    "report_date 提取规则：\n"
+    "- 仅当 type 为 table 时提取，否则填 null\n"
     '- 必须在图片中找到明确标注的日期字段，如"报告时间"、"检验时间"、"送检时间"、"采样时间"、"检测时间"、"审核时间"等\n'
-    '- 只提取这些字段后面紧跟的日期值，格式为 YYYY-MM-DD\n'
-    '- 严禁猜测、推断、编造日期。图片中没有任何时间字段时，必须填 null\n'
-    '- 参考区间中的日期、参考值中的数字都不是报告时间，不得提取\n'
-    '- 如果不确定，填 null\n'
-    '\n'
-    '关键区分：收费票据/发票/收据/各类检查报告单（含功能检查报告）虽然可能有表格或参数，但不是检验报告，type 必须输出 text。\n'
-    '检查报告单的参数（如肺功能 FVC/FEV1、骨密度 T 值等）是检查结果，不是检验指标表，不得归为 table。'
+    "- 只提取这些字段后面紧跟的日期值，格式为 YYYY-MM-DD\n"
+    "- 严禁猜测、推断、编造日期。图片中没有任何时间字段时，必须填 null\n"
+    "- 参考区间中的日期、参考值中的数字都不是报告时间，不得提取\n"
+    "- 如果不确定，填 null\n"
+    "\n"
+    "关键区分：收费票据/发票/收据/各类检查报告单（含功能检查报告）虽然可能有表格或参数，但不是检验报告，type 必须输出 text。\n"
+    "检查报告单的参数（如肺功能 FVC/FEV1、骨密度 T 值等）是检查结果，不是检验指标表，不得归为 table。"
 )
 
 TEXT_PROMPT = (
@@ -88,7 +85,7 @@ TEXT_PROMPT = (
     "3. 同一行的标签+值（如'性别：女'）合并为一条，不要拆分\n"
     "4. 不得跳过任何可见文字，包括签名、日期、声明、页码等\n"
     "5. 严禁输出图片中的水印文字（如“网页仅供浏览”“扫描全能王”等），这些不是病历内容\n"
-    '6. 双栏布局时，同一行的左栏和右栏内容分别作为独立条目，按从上到下、从左到右顺序输出，不得遗漏右栏\n'
+    "6. 双栏布局时，同一行的左栏和右栏内容分别作为独立条目，按从上到下、从左到右顺序输出，不得遗漏右栏\n"
     "\n"
     "## 输出格式\n"
     "直接输出JSON字符串数组，每个元素是该行的文本内容。\n"
@@ -138,22 +135,22 @@ TABLE_PROMPT = (
 
 # ERT 专用分类 prompt：只判断是否为 examination_report_table_text
 CLASSIFY_PROMPT_WITH_ERT = (
-    '判断这张图片是否同时满足以下全部条件：\n'
-    '1. 这是一份功能检查报告（肺功能检查、支气管舒张试验、FeNO等）\n'
-    '2. 页面同时包含叙述性描述文字和数据表格\n'
-    '3. 有明确的区域划分：检查所见区域 + 结论区域\n'
-    '\n'
-    '数据表格判断规则：\n'
-    '- 个人信息区（姓名、性别、年龄、科室、床号、住院号等）不视为数据表格\n'
-    '- 即使没有明确的边框线，只要行列对齐，就视为数据表格。\n'
-    '- 例如：肺功能参数表\n'
-    '\n'
+    "判断这张图片是否同时满足以下全部条件：\n"
+    "1. 这是一份功能检查报告（肺功能检查、支气管舒张试验、FeNO等）\n"
+    "2. 页面同时包含叙述性描述文字和数据表格\n"
+    "3. 有明确的区域划分：检查所见区域 + 结论区域\n"
+    "\n"
+    "数据表格判断规则：\n"
+    "- 个人信息区（姓名、性别、年龄、科室、床号、住院号等）不视为数据表格\n"
+    "- 即使没有明确的边框线，只要行列对齐，就视为数据表格。\n"
+    "- 例如：肺功能参数表\n"
+    "\n"
     '输出 JSON 格式：{"type": "examination_report_table_text" 或 "other", "report_date": "YYYY-MM-DD 或 null"}\n'
-    '\n'
+    "\n"
     '- 如果全部满足条件，type 输出 "examination_report_table_text"\n'
     '- 否则 type 输出 "other"\n'
     '- report_date：提取图片中的报告时间（如"报告时间"、"检查时间"等字段后的日期），格式 YYYY-MM-DD\n'
-    '- 如果不确定或找不到日期，report_date 填 null'
+    "- 如果不确定或找不到日期，report_date 填 null"
 )
 
 # ── Examination Report Table+Text (ERT) prompts ──────────────────
@@ -183,7 +180,7 @@ EXAMINATION_TEXT_PROMPT = (
     "- 坐标图/曲线图/趋势图/历史图中的任何内容（图表标题、坐标轴刻度值、坐标轴标签等）\n"
     "\n"
     "## 以下区域属于叙述文字\n"
-     "- 报告标题/页眉\n"
+    "- 报告标题/页眉\n"
     "- 患者信息区（姓名、性别、年龄、科室、床号等）\n"
     "- 成句的叙述段落（检查所见、检查描述、结论、诊断意见、说明、声明、医嘱、注意事项等）\n"
     "- 签名区（医生签名、审核签名）\n"
@@ -231,11 +228,11 @@ EXAMINATION_TABLE_PROMPT = (
     "\n"
     "## 表格归属分类（table_sections）\n"
     "检查报告中的表格按语义归属分类：\n"
-    "- \"findings\"（检查所见）：所有包含详细测量参数/指标数据的表格。"
+    '- "findings"（检查所见）：所有包含详细测量参数/指标数据的表格。'
     "例如肺功能参数表（FVC、FEV1、PEF 等含实测值/预测值/百分比的表格）、"
     "任何含具体数值/单位/参考区间的检验指标表。"
     "规则：只要表格包含具体测量数值，一律归为 findings\n"
-    "- \"conclusion\"（结论）：出现在\"结论\"/\"诊断意见\"/\"临床解析\"标题下方的表格，"
+    '- "conclusion"（结论）：出现在"结论"/"诊断意见"/"临床解析"标题下方的表格，'
     "且表格内容为诊断结论性文字（如参考值范围、炎症类型判断标准、诊断分级等），"
     "而非具体测量数值。例如：FeNO 临床解析中的参考值表格（<25ppb 非嗜酸性、25-50ppb 混合型等）应归为 conclusion\n"
     "- 默认规则：不确定时，归为 findings（因为绝大多数检查报告的表格都是 findings）\n"
@@ -243,18 +240,19 @@ EXAMINATION_TABLE_PROMPT = (
     "\n"
     "## 输出格式\n"
     "严格输出纯JSON，禁止使用代码块包裹，禁止输出任何非JSON文字：\n"
-    '{\n'
+    "{\n"
     '  "tables_html": ["<table>表格1</table>", "<table>表格2</table>"],\n'
     '  "table_sections": ["findings", "conclusion"]\n'
-    '}\n'
+    "}\n"
     "- tables_html：HTML字符串数组，每个元素是一个完整的 <table>...</table> 代码\n"
-    "- table_sections：字符串数组，与 tables_html 一一对应，每个值为 \"findings\" 或 \"conclusion\"\n"
+    '- table_sections：字符串数组，与 tables_html 一一对应，每个值为 "findings" 或 "conclusion"\n'
     "- 如果页面没有数据表格，tables_html 输出 []，table_sections 也输出 []\n"
     "- 严禁遗漏任何数据表格"
 )
 
 
 # ── Helpers ────────────────────────────────────────────────────────
+
 
 def _strip_fence(text: str) -> str:
     """Strip markdown code fences from LLM output."""
@@ -269,10 +267,11 @@ def _strip_fence(text: str) -> str:
 def _normalize_for_comparison(text: str) -> str:
     """Normalize text for comparison: lowercase, fullwidth→halfwidth, remove spaces/punctuation."""
     import unicodedata
+
     text = text.lower()
-    text = unicodedata.normalize('NFKC', text)  # fullwidth → halfwidth
-    text = re.sub(r'\s+', '', text)             # remove all whitespace
-    text = re.sub(r'[^\w]', '', text)           # remove all non-word chars
+    text = unicodedata.normalize("NFKC", text)  # fullwidth → halfwidth
+    text = re.sub(r"\s+", "", text)  # remove all whitespace
+    text = re.sub(r"[^\w]", "", text)  # remove all non-word chars
     return text
 
 
@@ -285,8 +284,8 @@ def _build_table_row_index(tables_html: list[str]) -> list[tuple[set[str], set[s
     if not tables_html:
         return rows
 
-    tr_pattern = re.compile(r'<tr[^>]*>(.*?)</tr>', re.IGNORECASE | re.DOTALL)
-    cell_pattern = re.compile(r'<t[hd][^>]*>(.*?)</t[hd]>', re.IGNORECASE | re.DOTALL)
+    tr_pattern = re.compile(r"<tr[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
+    cell_pattern = re.compile(r"<t[hd][^>]*>(.*?)</t[hd]>", re.IGNORECASE | re.DOTALL)
 
     for table_html in tables_html:
         unescaped = html.unescape(table_html)
@@ -294,12 +293,12 @@ def _build_table_row_index(tables_html: list[str]) -> list[tuple[set[str], set[s
             row_cell_texts = set()
             row_cell_bigrams = set()
             for cell_content in cell_pattern.findall(tr_match.group(1)):
-                text = re.sub(r'<[^>]+>', '', cell_content)
+                text = re.sub(r"<[^>]+>", "", cell_content)
                 normalized = _normalize_for_comparison(text)
                 if normalized:
                     row_cell_texts.add(normalized)
                     for i in range(len(normalized) - 1):
-                        row_cell_bigrams.add(normalized[i:i+2])
+                        row_cell_bigrams.add(normalized[i : i + 2])
             if row_cell_texts:
                 rows.append((row_cell_texts, row_cell_bigrams))
 
@@ -336,7 +335,7 @@ def _is_table_leak(
     if len(normalized_line) < 2:
         return False
 
-    line_bigrams = {normalized_line[i:i+2] for i in range(len(normalized_line) - 1)}
+    line_bigrams = {normalized_line[i : i + 2] for i in range(len(normalized_line) - 1)}
 
     for row_cell_texts, row_cell_bigrams in table_rows:
         # Level 1: Substring match (only for cells with length >= 4)
@@ -360,22 +359,20 @@ def _fix_tabular_colspec(latex: str, max_cols: int = 20) -> str:
     VLM sometimes hallucinates hundreds of column specifiers. This detects
     such patterns and truncates to a reasonable column count.
     """
+
     def _replace_colspec(m: re.Match) -> str:
         prefix = m.group(1)  # e.g. \\begin{tabular}
-        spec = m.group(2)    # e.g. "l l l l l ..."
+        spec = m.group(2)  # e.g. "l l l l l ..."
         # Count actual column chars (l, c, r, p, m, b, X)
-        cols = re.findall(r'[lcrpmbX]', spec)
+        cols = re.findall(r"[lcrpmbX]", spec)
         if len(cols) > max_cols:
-            logging.warning(
-                f"{TAG} degenerate tabular colspec: {len(cols)} columns, "
-                f"truncating to {max_cols}"
-            )
+            logging.warning(f"{TAG} degenerate tabular colspec: {len(cols)} columns, truncating to {max_cols}")
             # Use 'c' for all columns
             return f"{prefix}{{{('c' * max_cols)}}}"
         return m.group(0)  # keep original
 
     return re.sub(
-        r'(\\begin\{tabular\*?\})\{([^}]{30,})\}',
+        r"(\\begin\{tabular\*?\})\{([^}]{30,})\}",
         _replace_colspec,
         latex,
     )
@@ -388,14 +385,10 @@ _MIN_COLSPEC_RUN = 4
 # huge line truncated mid-spec with no closing brace), burning the whole
 # token budget before any data row. Line/row-based detectors cannot see
 # this shape. Anchored to \begin{tabular}{ so real cell text never trips.
-_COLSPEC_RUN_RE = re.compile(
-    r'\\begin\{tabular\*?\}\{((?:\|?\s*[lcrpmbX]){' + str(_MIN_COLSPEC_RUN) + r',})([^}]*)\}?'
-)
+_COLSPEC_RUN_RE = re.compile(r"\\begin\{tabular\*?\}\{((?:\|?\s*[lcrpmbX]){" + str(_MIN_COLSPEC_RUN) + r",})([^}]*)\}?")
 
 
-def _collapse_colspec_run(
-    latex: str, max_cols: int = 20
-) -> tuple[str, Optional[tuple[str, int]]]:
+def _collapse_colspec_run(latex: str, max_cols: int = 20) -> tuple[str, Optional[tuple[str, int]]]:
     """Truncate a runaway colspec run ({|c|c|c|... Nx, N >= 30) to max_cols.
 
     Salvage mirror of _fix_tabular_colspec for the pipe-separated runaway
@@ -409,15 +402,12 @@ def _collapse_colspec_run(
     if not m:
         return latex, None
     run = m.group(1)
-    units = re.findall(r'\|?\s*[lcrpmbX]', run)
+    units = re.findall(r"\|?\s*[lcrpmbX]", run)
     if len(units) <= max_cols:
         return latex, None
-    result = latex[: m.start(1)] + "".join(units[:max_cols]) + latex[m.end(1):]
+    result = latex[: m.start(1)] + "".join(units[:max_cols]) + latex[m.end(1) :]
     col_char = units[0][-1]
-    logging.warning(
-        f"{TAG} degenerate colspec run: '{col_char}' repeated "
-        f"{len(units)}x, truncating to {max_cols}"
-    )
+    logging.warning(f"{TAG} degenerate colspec run: '{col_char}' repeated {len(units)}x, truncating to {max_cols}")
     return result, (col_char, len(units))
 
 
@@ -450,14 +440,11 @@ def _truncate_repetition_loop(latex: str) -> str:
         if last and not last.endswith("\\\\") and not re.search(r"\\(?:begin|end|hline)", last):
             lines = lines[:-1]
     result = "\n".join(lines)
-    logging.warning(
-        f"{TAG} degenerate repetition loop at char {m.start()}, "
-        f"truncating {len(latex)}→{len(result)} chars"
-    )
+    logging.warning(f"{TAG} degenerate repetition loop at char {m.start()}, truncating {len(latex)}→{len(result)} chars")
     return result
 
 
-_SYMBOL_ONLY_RE = re.compile(r'^[+\-*=#|~_·•\s]+$')
+_SYMBOL_ONLY_RE = re.compile(r"^[+\-*=#|~_·•\s]+$")
 
 
 _MIN_ROW_RUN = 5
@@ -539,14 +526,11 @@ def _dedup_repeated_blocks(
         #    block, preserving the unique tail (form headers like 姓名/性别/年龄
         #    are physically printed twice in two-column forms — not hallucination)
         for cycle in range(3, n // 2 + 1):
-            if lines[cycle:2 * cycle] == lines[0:cycle] and n // cycle >= 2:
+            if lines[cycle : 2 * cycle] == lines[0:cycle] and n // cycle >= 2:
                 k = 2
-                while (
-                    (k + 1) * cycle <= n
-                    and lines[k * cycle:(k + 1) * cycle] == lines[0:cycle]
-                ):
+                while (k + 1) * cycle <= n and lines[k * cycle : (k + 1) * cycle] == lines[0:cycle]:
                     k += 1
-                detected = ((cycle, n // cycle, n), lines[:cycle] + lines[k * cycle:])
+                detected = ((cycle, n // cycle, n), lines[:cycle] + lines[k * cycle :])
                 break
         # 2) multi-line cycle at any position.  Unlike the prefix rule above,
         #    this deliberately requires a long run so repeated table headers
@@ -692,6 +676,7 @@ def _parse_json_array(raw: str) -> Optional[list[str]]:
     # Try json_repair
     try:
         import json_repair
+
         data = json_repair.loads(raw)
         if isinstance(data, list):
             return [str(x).strip() for x in data if str(x).strip()]
@@ -703,6 +688,7 @@ def _parse_json_array(raw: str) -> Optional[list[str]]:
     if m:
         try:
             import json_repair
+
             data = json_repair.loads(m.group())
             if isinstance(data, list):
                 return [str(x).strip() for x in data if str(x).strip()]
@@ -872,29 +858,19 @@ class QwenVLParser(RAGFlowPdfParser):
                 # 传入 bbox_idx=0 做页内局部编号；全局编号在结果按页序
                 # 汇总后统一分配，避免乱序。
                 if page_type == "table":
-                    page_sections, _ = self._extract_table_page(
-                        img_bytes, page_1based, 0, report_date
-                    )
+                    page_sections, _ = self._extract_table_page(img_bytes, page_1based, 0, report_date)
                 elif page_type == "examination_report_table_text":
-                    page_sections, _ = self._extract_ert_page(
-                        img_bytes, page_1based, 0
-                    )
+                    page_sections, _ = self._extract_ert_page(img_bytes, page_1based, 0)
                 else:
-                    page_sections, _ = self._extract_text_page(
-                        img_bytes, page_1based, 0
-                    )
+                    page_sections, _ = self._extract_text_page(img_bytes, page_1based, 0)
 
-                logging.info(
-                    f"{self._log_tag} page={page_1based} {page_type}: {len(page_sections)} sections"
-                )
+                logging.info(f"{self._log_tag} page={page_1based} {page_type}: {len(page_sections)} sections")
                 return page_idx, page_type, page_sections
             except Exception as e:
                 # 单页提取失败（含超时重试耗尽）：降级为跳过该页继续剩余页，
                 # 不拖死整篇、不丢弃其他页已解析成果（8/17 压测 8 文档
                 # 因单页 300s 超时整篇 chunks=0 的实证教训）
-                logging.error(
-                    f"{self._log_tag} page={page_1based} extraction failed, skipping page: {e}"
-                )
+                logging.error(f"{self._log_tag} page={page_1based} extraction failed, skipping page: {e}")
                 return page_idx, "failed", []
 
         executor = ThreadPoolExecutor(
@@ -922,9 +898,7 @@ class QwenVLParser(RAGFlowPdfParser):
             if page_sections:
                 start = bbox_idx
                 bbox_idx += len(page_sections)
-                logging.info(
-                    f"{self._log_tag} page={page_idx + 1} assigned global bbox {start}-{bbox_idx - 1}"
-                )
+                logging.info(f"{self._log_tag} page={page_idx + 1} assigned global bbox {start}-{bbox_idx - 1}")
             sections.extend(page_sections)
 
         # 收尾兜底清空：正常路径每页已在 _process_page 内置 None，
@@ -943,21 +917,20 @@ class QwenVLParser(RAGFlowPdfParser):
     # ── Internal methods ───────────────────────────────────────────
 
     def _render_page_images(self, input_source: Any) -> None:
-        """Render PDF pages as PIL images using fitz at 200 DPI."""
+        """Render PDF pages as PIL images at up to 200 DPI."""
+        from rag.flow.extractor.vl_image_prep import render_vl_pdf_page
+
         self.page_images = []
         try:
             if isinstance(input_source, (str, PathLike)):
                 pdf_doc = fitz.open(input_source)
             else:
                 pdf_doc = fitz.open(stream=input_source, filetype="pdf")
-            dpi = 200
-            zoom = dpi / 72.0
-            mat = fitz.Matrix(zoom, zoom)
-            for page in pdf_doc:
-                pix = page.get_pixmap(matrix=mat)
-                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                self.page_images.append(img)
-            pdf_doc.close()
+            with pdf_doc:
+                for page in pdf_doc:
+                    pix = render_vl_pdf_page(page)
+                    img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                    self.page_images.append(img)
         except Exception as e:
             logging.error(f"{self._log_tag} render_page_images failed: {e}")
             raise
@@ -1020,9 +993,7 @@ class QwenVLParser(RAGFlowPdfParser):
             logging.warning(f"{self._log_tag} classify failed: {e}, defaulting to text")
             return "text", None
 
-    def _extract_text_page(
-        self, img_bytes: bytes, page_1based: int, bbox_idx: int
-    ) -> tuple[list[SectionTuple], int]:
+    def _extract_text_page(self, img_bytes: bytes, page_1based: int, bbox_idx: int) -> tuple[list[SectionTuple], int]:
         """Extract text page via VLM → JSON array → sections."""
         raw = self._call_vlm(img_bytes, TEXT_PROMPT)
         lines = _parse_json_array(raw)
@@ -1032,13 +1003,8 @@ class QwenVLParser(RAGFlowPdfParser):
         # fails every parse fallback. Fingerprints are content-based
         # (empty-element count, missing ']'), independent of size.
         if _is_empty_flood(raw) or _is_truncated_array(raw):
-            logging.warning(
-                f"{self._log_tag} page={page_1based} text output degenerated into "
-                f"empty-string flood/truncated array, retrying with repetition_penalty"
-            )
-            raw2 = self._call_vlm(
-                img_bytes, TEXT_PROMPT, extra_params={"repetition_penalty": 1.2}
-            )
+            logging.warning(f"{self._log_tag} page={page_1based} text output degenerated into empty-string flood/truncated array, retrying with repetition_penalty")
+            raw2 = self._call_vlm(img_bytes, TEXT_PROMPT, extra_params={"repetition_penalty": 1.2})
             if raw2 and not _is_empty_flood(raw2) and not _is_truncated_array(raw2):
                 lines2 = _parse_json_array(raw2)
                 if lines2 is not None:
@@ -1056,29 +1022,19 @@ class QwenVLParser(RAGFlowPdfParser):
         lines, rep = _dedup_repeated_blocks(lines)
         if rep:
             cycle, repeats, n = rep
-            logging.warning(
-                f"{self._log_tag} page={page_1based} detected repetition "
-                f"(cycle={cycle}, repeats={repeats}x), collapsing {n}→{len(lines)} lines"
-            )
+            logging.warning(f"{self._log_tag} page={page_1based} detected repetition (cycle={cycle}, repeats={repeats}x), collapsing {n}→{len(lines)} lines")
             # Retry once with repetition_penalty: if the model looped early,
             # the collapsed version may still be missing content the loop ate.
-            raw2 = self._call_vlm(
-                img_bytes, TEXT_PROMPT, extra_params={"repetition_penalty": 1.2}
-            )
+            raw2 = self._call_vlm(img_bytes, TEXT_PROMPT, extra_params={"repetition_penalty": 1.2})
             lines2 = _parse_json_array(raw2)
             if lines2:
-                lines2 = [
-                    t for t in lines2
-                    if isinstance(t, str) and not _SYMBOL_ONLY_RE.match(t.strip())
-                ]
+                lines2 = [t for t in lines2 if isinstance(t, str) and not _SYMBOL_ONLY_RE.match(t.strip())]
                 lines2, rep2 = _dedup_repeated_blocks(lines2)
                 # Only adopt the retry when it is clean AND strictly longer
                 # than the collapsed version — a shorter clean retry would
                 # silently drop content the collapse already salvaged.
                 if lines2 and not rep2 and len(lines2) > len(lines):
-                    logging.info(
-                        f"{self._log_tag} page={page_1based} retry recovered {len(lines2)} lines"
-                    )
+                    logging.info(f"{self._log_tag} page={page_1based} retry recovered {len(lines2)} lines")
                     lines = lines2
 
         if not lines:
@@ -1098,7 +1054,10 @@ class QwenVLParser(RAGFlowPdfParser):
         return sections, bbox_idx
 
     def _extract_table_page(
-        self, img_bytes: bytes, page_1based: int, bbox_idx: int,
+        self,
+        img_bytes: bytes,
+        page_1based: int,
+        bbox_idx: int,
         report_date: Optional[str] = None,
     ) -> tuple[list[SectionTuple], int]:
         """Extract table page via VLM → LaTeX → sections.
@@ -1121,13 +1080,8 @@ class QwenVLParser(RAGFlowPdfParser):
         latex, colspec_rep = _collapse_colspec_run(latex)
         if colspec_rep:
             unit, count = colspec_rep
-            logging.warning(
-                f"{self._log_tag} page={page_1based} table colspec '{unit}' repeated {count}x, "
-                f"retrying with repetition_penalty"
-            )
-            raw2 = self._call_vlm(
-                img_bytes, TABLE_PROMPT, extra_params={"repetition_penalty": 1.2}
-            )
+            logging.warning(f"{self._log_tag} page={page_1based} table colspec '{unit}' repeated {count}x, retrying with repetition_penalty")
+            raw2 = self._call_vlm(img_bytes, TABLE_PROMPT, extra_params={"repetition_penalty": 1.2})
             latex2 = _strip_fence(raw2) if raw2 else ""
             latex2, rep2 = _collapse_colspec_run(latex2)
             if latex2 and not rep2 and not _has_repetition_loop(latex2):
@@ -1138,13 +1092,8 @@ class QwenVLParser(RAGFlowPdfParser):
         # escape the greedy loop and recover the truncated tail rows;
         # if the retry also loops, salvage the valid prefix.
         if _has_repetition_loop(latex):
-            logging.warning(
-                f"{self._log_tag} page={page_1based} table output degenerated into "
-                f"repetition loop, retrying with repetition_penalty"
-            )
-            raw2 = self._call_vlm(
-                img_bytes, TABLE_PROMPT, extra_params={"repetition_penalty": 1.2}
-            )
+            logging.warning(f"{self._log_tag} page={page_1based} table output degenerated into repetition loop, retrying with repetition_penalty")
+            raw2 = self._call_vlm(img_bytes, TABLE_PROMPT, extra_params={"repetition_penalty": 1.2})
             latex2 = _strip_fence(raw2) if raw2 else ""
             if latex2 and not _has_repetition_loop(latex2):
                 latex = latex2
@@ -1157,13 +1106,8 @@ class QwenVLParser(RAGFlowPdfParser):
         latex, row_rep = _dedup_latex_rows(latex)
         if row_rep:
             preview, repeats = row_rep
-            logging.warning(
-                f"{self._log_tag} page={page_1based} table row repeated {repeats}x "
-                f"({preview}...), retrying with repetition_penalty"
-            )
-            raw2 = self._call_vlm(
-                img_bytes, TABLE_PROMPT, extra_params={"repetition_penalty": 1.2}
-            )
+            logging.warning(f"{self._log_tag} page={page_1based} table row repeated {repeats}x ({preview}...), retrying with repetition_penalty")
+            raw2 = self._call_vlm(img_bytes, TABLE_PROMPT, extra_params={"repetition_penalty": 1.2})
             latex2 = _strip_fence(raw2) if raw2 else ""
             latex2, rep2 = _dedup_latex_rows(latex2)
             if latex2 and not rep2 and not _has_repetition_loop(latex2):
@@ -1197,7 +1141,10 @@ class QwenVLParser(RAGFlowPdfParser):
         return sections, bbox_idx
 
     def _extract_ert_page(
-        self, img_bytes: bytes, page_1based: int, bbox_idx: int,
+        self,
+        img_bytes: bytes,
+        page_1based: int,
+        bbox_idx: int,
     ) -> tuple[list[SectionTuple], int]:
         """Extract mixed text+table page via two separate VLM calls.
 
@@ -1215,19 +1162,13 @@ class QwenVLParser(RAGFlowPdfParser):
         text_lines = _parse_json_array(raw_text) or []
 
         # Filter: keep only string elements, skip pure symbol lines
-        text_lines = [
-            t for t in text_lines
-            if isinstance(t, str) and t.strip() and not _SYMBOL_ONLY_RE.match(t.strip())
-        ]
+        text_lines = [t for t in text_lines if isinstance(t, str) and t.strip() and not _SYMBOL_ONLY_RE.match(t.strip())]
 
         # Dedup repeated blocks
         text_lines, rep = _dedup_repeated_blocks(text_lines)
         if rep:
             cycle, repeats, n = rep
-            logging.warning(
-                f"{self._log_tag} page={page_1based} ERT text detected repetition "
-                f"(cycle={cycle}, repeats={repeats}x), collapsing {n}→{len(text_lines)} lines"
-            )
+            logging.warning(f"{self._log_tag} page={page_1based} ERT text detected repetition (cycle={cycle}, repeats={repeats}x), collapsing {n}→{len(text_lines)} lines")
 
         # ── Call 2: Extract tables as HTML + section classification ──
         raw_table = self._call_vlm(img_bytes, EXAMINATION_TABLE_PROMPT)
@@ -1242,15 +1183,13 @@ class QwenVLParser(RAGFlowPdfParser):
             except _json.JSONDecodeError:
                 try:
                     from json_repair import repair_json
+
                     parsed = _json.loads(repair_json(cleaned))
                 except Exception:
                     pass
             if isinstance(parsed, dict):
                 tables_html = [t for t in parsed.get("tables_html", []) if isinstance(t, str)]
-                table_sections = [
-                    s for s in parsed.get("table_sections", [])
-                    if isinstance(s, str) and s in ("findings", "conclusion")
-                ]
+                table_sections = [s for s in parsed.get("table_sections", []) if isinstance(s, str) and s in ("findings", "conclusion")]
 
         # ── Post-filter: remove text lines that leaked from tables ──
         # Even with explicit prompt instructions, VLM may still extract table content as text.
@@ -1258,22 +1197,12 @@ class QwenVLParser(RAGFlowPdfParser):
         if tables_html and text_lines:
             table_rows = _build_table_row_index(tables_html)
             original_count = len(text_lines)
-            text_lines = [
-                line for line in text_lines
-                if not _is_table_leak(line, table_rows, threshold=0.5, min_bigrams=5)
-            ]
+            text_lines = [line for line in text_lines if not _is_table_leak(line, table_rows, threshold=0.5, min_bigrams=5)]
             filtered_count = original_count - len(text_lines)
             if filtered_count > 0:
-                logging.info(
-                    f"{self._log_tag} page={page_1based} ERT post-filter: "
-                    f"removed {filtered_count} text lines that matched table content"
-                )
+                logging.info(f"{self._log_tag} page={page_1based} ERT post-filter: removed {filtered_count} text lines that matched table content")
 
-        logging.info(
-            f"{self._log_tag} page={page_1based} ERT: "
-            f"{len(text_lines)} text_lines, {len(tables_html)} tables_html, "
-            f"table_sections={table_sections}"
-        )
+        logging.info(f"{self._log_tag} page={page_1based} ERT: {len(text_lines)} text_lines, {len(tables_html)} tables_html, table_sections={table_sections}")
 
         # Store HTML tables and their section classification for downstream Extractor
         if tables_html:
@@ -1282,10 +1211,7 @@ class QwenVLParser(RAGFlowPdfParser):
             if len(table_sections) == len(tables_html):
                 self.page_table_sections[page_1based - 1] = table_sections
             else:
-                logging.warning(
-                    f"{self._log_tag} page={page_1based} ERT table_sections length mismatch: "
-                    f"{len(table_sections)} vs {len(tables_html)} tables, defaulting all to findings"
-                )
+                logging.warning(f"{self._log_tag} page={page_1based} ERT table_sections length mismatch: {len(table_sections)} vs {len(tables_html)} tables, defaulting all to findings")
                 self.page_table_sections[page_1based - 1] = ["findings"] * len(tables_html)
 
         # Build sections from text lines
@@ -1365,10 +1291,7 @@ class QwenVLParser(RAGFlowPdfParser):
                 # 容器 ~15s 内自动拉起；5xx 走重试等引擎回来，4xx 快速失败
                 if getattr(e.response, "status_code", 0) >= 500:
                     last_exc = e
-                    logging.error(
-                        f"{self._log_tag} {prompt_tag} engine-dead HTTP "
-                        f"{e.response.status_code} (attempt {attempt}/{max_attempts}): {e}"
-                    )
+                    logging.error(f"{self._log_tag} {prompt_tag} engine-dead HTTP {e.response.status_code} (attempt {attempt}/{max_attempts}): {e}")
                 else:
                     logging.error(f"{self._log_tag} {prompt_tag} API call failed: {e}")
                     raise
@@ -1388,15 +1311,8 @@ class QwenVLParser(RAGFlowPdfParser):
         """Compatibility: populate page_images (not used directly by QwenVLParser)."""
         self.page_from = page_from
         try:
-            with (
-                pdfplumber.open(fnm)
-                if isinstance(fnm, (str, PathLike))
-                else pdfplumber.open(BytesIO(fnm))
-            ) as pdf:
-                self.page_images = [
-                    p.to_image(resolution=72, antialias=True).original
-                    for p in pdf.pages[page_from:page_to]
-                ]
+            with pdfplumber.open(fnm) if isinstance(fnm, (str, PathLike)) else pdfplumber.open(BytesIO(fnm)) as pdf:
+                self.page_images = [p.to_image(resolution=72, antialias=True).original for p in pdf.pages[page_from:page_to]]
         except Exception as e:
             self.page_images = []
             logging.exception(f"{self._log_tag} __images__ failed: {e}")

@@ -15,9 +15,7 @@ import types
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-project_root = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-)
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 sys.path.insert(0, project_root)
 
 
@@ -105,9 +103,7 @@ def _capture_payload(fn, *args, **kwargs):
         captured["payload"] = json
         return _FakeResponse()
 
-    with patch.object(qvl.requests, "post", side_effect=fake_post), \
-         patch.object(q30.requests, "post", side_effect=fake_post), \
-         patch.object(qvl_parser_mod.requests, "post", side_effect=fake_post):
+    with patch.object(qvl.requests, "post", side_effect=fake_post), patch.object(q30.requests, "post", side_effect=fake_post), patch.object(qvl_parser_mod.requests, "post", side_effect=fake_post):
         fn(*args, **kwargs)
     return captured["payload"]
 
@@ -123,13 +119,10 @@ def _image_url(payload):
 
 def _assert_downscaled(payload, original: bytes):
     url = _image_url(payload)
-    assert url.startswith("data:image/jpeg;base64,"), \
-        f"超限图应转为 JPEG data URL，实际前缀: {url[:40]}"
+    assert url.startswith("data:image/jpeg;base64,"), f"超限图应转为 JPEG data URL，实际前缀: {url[:40]}"
     decoded = base64.b64decode(url.split(",", 1)[1])
-    assert len(decoded) <= prep.TARGET_BYTES, \
-        f"payload 图像 {len(decoded)/1048576:.2f}MB 超过目标 1.8MB"
-    assert len(decoded) < len(original), \
-        f"payload 图像未变小: {len(decoded)} >= {len(original)}"
+    assert len(decoded) <= prep.TARGET_BYTES, f"payload 图像 {len(decoded) / 1048576:.2f}MB 超过目标 1.8MB"
+    assert len(decoded) < len(original), f"payload 图像未变小: {len(decoded)} >= {len(original)}"
 
 
 def test_coord_call_downscales_oversized_image():
@@ -173,6 +166,20 @@ def test_small_image_passes_through_as_png():
     small = _small_png()
     payload = _capture_payload(qvl._call_qwen30b_coord, small, "p", "[test]", ENDPOINT_CFG, 0)
     url = _image_url(payload)
-    assert url.startswith("data:image/png;base64,"), \
-        f"小图应保持 PNG，实际前缀: {url[:40]}"
+    assert url.startswith("data:image/png;base64,"), f"小图应保持 PNG，实际前缀: {url[:40]}"
     assert base64.b64decode(url.split(",", 1)[1]) == small, "小图字节应原样直通"
+
+
+def test_render_vl_pdf_page_limits_large_pages_before_allocating_pixels(monkeypatch):
+    fitz = sys.modules["fitz"]
+    monkeypatch.setattr(fitz, "Matrix", lambda x, y: (x, y))
+    monkeypatch.setattr(fitz, "csRGB", "RGB", raising=False)
+    for width, height, expected_zoom in [(595, 842, 200 / 72), (4284, 5712, 3839 / 5712)]:
+        page = MagicMock()
+        page.rect = types.SimpleNamespace(width=width, height=height)
+        prep.render_vl_pdf_page(page)
+        page.get_pixmap.assert_called_once_with(
+            matrix=(expected_zoom, expected_zoom),
+            colorspace="RGB",
+            alpha=False,
+        )

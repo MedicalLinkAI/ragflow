@@ -28,5 +28,5 @@ def test_lab_common_fields_survive_final_output_and_header_rebuild(monkeypatch):
     assert (data["dm_age"], data["dm_gender"], data["record_date"]) == (58, "女", "2026-03-12")
     assert len(data["items"]) == len(chunk["row_positions"]) == 3
     assert "[第1页] 年龄：58岁" in chunk["text"]
-    assert chunk["positions"][0] == [1, 0, 0, 0, 0]
+    assert [pos[0] for pos in chunk["positions"]] == [0, 3, 4]
     assert any(page == 3 for page, _ in calls)

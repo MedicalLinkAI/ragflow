@@ -30,6 +30,15 @@ _QUALITY_STEPS = (85, 75, 65)
 _SIDE_STEPS = (3840, 3072, 2560)
 
 
+def render_vl_pdf_page(page, *, dpi: int = 200):
+    """Render to the OCR image limit before allocating the page bitmap."""
+    import fitz
+
+    rect = page.rect
+    zoom = min(dpi / 72.0, (MAX_SIDE_TRIGGER - 1) / max(rect.width, rect.height))
+    return page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csRGB, alpha=False)
+
+
 def downscale_vl_image(img_bytes: bytes) -> bytes:
     """Downscale an oversized page image before VL API call.
 
@@ -74,15 +83,10 @@ def downscale_vl_image(img_bytes: bytes) -> bytes:
                     result = buf.getvalue()
                     if len(result) <= TARGET_BYTES:
                         logging.info(
-                            f"{TAG} downscaled {len(img_bytes)/1048576:.2f}MB "
-                            f"PNG({orig_w}x{orig_h}) -> {len(result)/1048576:.2f}MB "
-                            f"JPEG({resized.size[0]}x{resized.size[1]}, q={quality})"
+                            f"{TAG} downscaled {len(img_bytes) / 1048576:.2f}MB PNG({orig_w}x{orig_h}) -> {len(result) / 1048576:.2f}MB JPEG({resized.size[0]}x{resized.size[1]}, q={quality})"
                         )
                         return result
-            logging.warning(
-                f"{TAG} downscaled image still exceeds target "
-                f"({len(result)/1048576:.2f}MB > 1.8MB), sending best-effort"
-            )
+            logging.warning(f"{TAG} downscaled image still exceeds target ({len(result) / 1048576:.2f}MB > 1.8MB), sending best-effort")
             return result
     except Exception as e:
         logging.warning(f"{TAG} downscale failed ({e}), sending original")

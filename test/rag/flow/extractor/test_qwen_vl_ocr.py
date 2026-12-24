@@ -19,9 +19,7 @@ import types
 import pytest
 
 # ── Bootstrap: fake heavy packages before importing module under test ──
-project_root = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-)
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 sys.path.insert(0, project_root)
 
 
@@ -92,7 +90,7 @@ class _FakeRect:
 class _FakePage:
     rect = _FakeRect()
 
-    def get_pixmap(self, matrix):
+    def get_pixmap(self, *, matrix, colorspace, alpha):
         return _FakePixmap()
 
 
@@ -113,6 +111,7 @@ class _FakeDoc:
 _fitz_mod = types.ModuleType("fitz")
 _fitz_mod.open = lambda stream=None, filetype=None: _FakeDoc()
 _fitz_mod.Matrix = lambda a, b: None
+_fitz_mod.csRGB = object()
 sys.modules["fitz"] = _fitz_mod
 
 # ── Import module under test ──────────────────────────────────────────
@@ -123,6 +122,7 @@ from rag.flow.extractor.qwen_vl_ocr import _split_text_pages, _detex  # noqa: E4
 # ================================================================
 # 0. _detex — LaTeX 转义归一化（含数学模式比较值 $<14$）
 # ================================================================
+
 
 class TestDetex:
     def test_math_wrapped_comparison_value(self):
@@ -144,15 +144,12 @@ class TestDetex:
 # 1. _split_text_pages — 方案 A：按 positions 页码分页（非行数均分）
 # ================================================================
 
+
 class TestSplitTextPages:
     def test_uneven_pages_follow_positions_not_even_split(self):
         # 各页行数 5/2/2（均分会切成 3/3/3）——必须按 positions 分页
         lines = [f"line{i}" for i in range(9)]
-        positions = (
-            [[0, 0, 0, 0, 0]] * 5
-            + [[1, 0, 0, 0, 0]] * 2
-            + [[2, 0, 0, 0, 0]] * 2
-        )
+        positions = [[0, 0, 0, 0, 0]] * 5 + [[1, 0, 0, 0, 0]] * 2 + [[2, 0, 0, 0, 0]] * 2
         result = _split_text_pages("\n".join(lines), positions, [0, 1, 2])
         assert len(result[0].split("\n")) == 5
         assert len(result[1].split("\n")) == 2
@@ -183,6 +180,7 @@ class TestSplitTextPages:
 # 2. process_table 回归 — 方案 B：item 归属提取来源页
 # ================================================================
 
+
 def _make_positions():
     # 17 行：pn0×10, pn1×1, pn2×1, pn3×2(含数据行), pn4×3
     # 行数均分（17//5=3）会把 pn3 的数据行切进 pn4 的片段
@@ -192,23 +190,23 @@ def _make_positions():
 
 def _make_chunk_text():
     lines = [
-        "\\begin{tabular}{ccccc}",                    # L0  pn0
-        "肌钙蛋白T & G002 & 血清 & & \\\\",            # L1  pn0 左栏出现
-        "白蛋白 & ALB & 38.4 & 40-55 & g/L \\\\",      # L2  pn0 数据行
-        "共6份报告",                                    # L3  pn0
-        "GGT & 50",                                    # L4  pn0
-        "ALP & 93",                                    # L5  pn0
-        "LDH & 208",                                   # L6  pn0
-        "尿素 & 3.12",                                 # L7  pn0
-        "肌酐 & 62",                                   # L8  pn0
-        "\\end{tabular}",                              # L9  pn0
-        "\\begin{tabular}{ccccc}",                     # L10 pn1
-        "\\end{tabular}",                              # L11 pn2
-        "肌钙蛋白T & TnT & 5 & $<14$ & ng/L \\\\",     # L12 pn3 数据行（第4页）
-        "\\end{tabular}",                              # L13 pn3
-        "\\begin{tabular}{ccccc}",                     # L14 pn4
-        "*白细胞计数 & WBC & 6.18",                    # L15 pn4
-        "\\end{tabular}",                              # L16 pn4
+        "\\begin{tabular}{ccccc}",  # L0  pn0
+        "肌钙蛋白T & G002 & 血清 & & \\\\",  # L1  pn0 左栏出现
+        "白蛋白 & ALB & 38.4 & 40-55 & g/L \\\\",  # L2  pn0 数据行
+        "共6份报告",  # L3  pn0
+        "GGT & 50",  # L4  pn0
+        "ALP & 93",  # L5  pn0
+        "LDH & 208",  # L6  pn0
+        "尿素 & 3.12",  # L7  pn0
+        "肌酐 & 62",  # L8  pn0
+        "\\end{tabular}",  # L9  pn0
+        "\\begin{tabular}{ccccc}",  # L10 pn1
+        "\\end{tabular}",  # L11 pn2
+        "肌钙蛋白T & TnT & 5 & $<14$ & ng/L \\\\",  # L12 pn3 数据行（第4页）
+        "\\end{tabular}",  # L13 pn3
+        "\\begin{tabular}{ccccc}",  # L14 pn4
+        "*白细胞计数 & WBC & 6.18",  # L15 pn4
+        "\\end{tabular}",  # L16 pn4
     ]
     return "\n".join(lines)
 
@@ -217,9 +215,7 @@ class _FakeExt:
     """Stub extractor component: Step B LLM simulated from user content."""
 
     def __init__(self):
-        self._canvas = types.SimpleNamespace(
-            get_tenant_id=lambda: "tenant-x", _doc_id="doc-x", globals={}
-        )
+        self._canvas = types.SimpleNamespace(get_tenant_id=lambda: "tenant-x", _doc_id="doc-x", globals={})
         self._param = types.SimpleNamespace(field_name="lab_result")
 
     def get_input_elements(self):
@@ -232,20 +228,16 @@ class _FakeExt:
         user = next(m["content"] for m in msg if m.get("role") == "user")
         items = []
         if "TnT & 5" in user:
-            items.append({"name": "肌钙蛋白T", "item_code": "TnT", "value": "5",
-                          "unit": "ng/L", "reference_range": "<14", "abnormal": False})
+            items.append({"name": "肌钙蛋白T", "item_code": "TnT", "value": "5", "unit": "ng/L", "reference_range": "<14", "abnormal": False})
         if "ALB" in user:
-            items.append({"name": "白蛋白", "item_code": "ALB", "value": "38.4",
-                          "unit": "g/L", "reference_range": "40-55", "abnormal": True})
+            items.append({"name": "白蛋白", "item_code": "ALB", "value": "38.4", "unit": "g/L", "reference_range": "40-55", "abnormal": True})
         if "WBC" in user:
-            items.append({"name": "*白细胞计数", "item_code": "WBC", "value": "6.18",
-                          "unit": None, "reference_range": "3.5-9.5", "abnormal": False})
+            items.append({"name": "*白细胞计数", "item_code": "WBC", "value": "6.18", "unit": None, "reference_range": "3.5-9.5", "abnormal": False})
         return json.dumps({"report_date": None, "items": items}, ensure_ascii=False)
 
 
 def _run_process_table(monkeypatch, coord_calls):
-    monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint",
-                        lambda tenant, llm: ("http://fake/v1", "fake-model", "key"))
+    monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint", lambda tenant, llm: ("http://fake/v1", "fake-model", "key"))
 
     def fake_coord(img_bytes, prompt, tag, endpoint_cfg, page_num=0):
         seg = prompt.split("## 需要定位的检验项目名称\n", 1)[1].split("\n\n", 1)[0]
@@ -271,16 +263,12 @@ class _FakeExt2(_FakeExt):
         user = next(m["content"] for m in msg if m.get("role") == "user")
         items = []
         if "ALB" in user:
-            items.append({"name": "白蛋白", "item_code": "ALB", "value": "38.4",
-                          "unit": "g/L", "reference_range": "40-55", "abnormal": True})
-            items.append({"name": "肌酐", "item_code": None, "value": "62",
-                          "unit": None, "reference_range": None, "abnormal": False})
+            items.append({"name": "白蛋白", "item_code": "ALB", "value": "38.4", "unit": "g/L", "reference_range": "40-55", "abnormal": True})
+            items.append({"name": "肌酐", "item_code": None, "value": "62", "unit": None, "reference_range": None, "abnormal": False})
         if "TnT & 5" in user:
-            items.append({"name": "肌钙蛋白T", "item_code": "TnT", "value": "5",
-                          "unit": "ng/L", "reference_range": "<14", "abnormal": False})
+            items.append({"name": "肌钙蛋白T", "item_code": "TnT", "value": "5", "unit": "ng/L", "reference_range": "<14", "abnormal": False})
         if "WBC" in user:
-            items.append({"name": "*白细胞计数", "item_code": "WBC", "value": "6.18",
-                          "unit": None, "reference_range": "3.5-9.5", "abnormal": False})
+            items.append({"name": "*白细胞计数", "item_code": "WBC", "value": "6.18", "unit": None, "reference_range": "3.5-9.5", "abnormal": False})
         return json.dumps({"report_date": None, "items": items}, ensure_ascii=False)
 
 
@@ -294,8 +282,7 @@ class TestProcessTableIndexMapping:
     """
 
     def _run(self, monkeypatch, fake_coord, ext=None):
-        monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint",
-                            lambda tenant, llm: ("http://fake/v1", "fake-model", "key"))
+        monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint", lambda tenant, llm: ("http://fake/v1", "fake-model", "key"))
         monkeypatch.setattr(qvl, "_call_qwen30b_coord", fake_coord)
         ck = {"doc_id": "doc-x", "text": _make_chunk_text(), "positions": _make_positions()}
         asyncio.run(qvl.process_table(ext or _FakeExt(), ck, "fake-llm"))
@@ -310,9 +297,9 @@ class TestProcessTableIndexMapping:
             names = seg.split("、")
             # 返回顺序与输入一致，但 text 带括号缩写（线上 coord 模型行为）
             return (
-                [{"text": f"{n}(X)", "bbox": [10 + 50 * i, 10, 100 + 50 * i, 20]}
-                 for i, n in enumerate(names)],
-                0.1, "ok",
+                [{"text": f"{n}(X)", "bbox": [10 + 50 * i, 10, 100 + 50 * i, 20]} for i, n in enumerate(names)],
+                0.1,
+                "ok",
             )
 
         ck = self._run(monkeypatch, fake_coord, ext=_FakeExt2())
@@ -323,9 +310,9 @@ class TestProcessTableIndexMapping:
             assert rp[0] != 0, f"按索引直取应全部成功，实际出现全 0: {rows}"
         # 同组内按输入顺序一一对应：白蛋白 i=0，肌酐 i=1
         # 坐标 = bbox × (595/1000, 842/1000)
-        assert rows[0][1] == pytest.approx(10 * 595 / 1000.0)    # 白蛋白 left
-        assert rows[1][1] == pytest.approx(60 * 595 / 1000.0)    # 肌酐 left（第 2 个 name）
-        assert rows[0][3] == pytest.approx(10 * 842 / 1000.0)    # top
+        assert rows[0][1] == pytest.approx(10 * 595 / 1000.0)  # 白蛋白 left
+        assert rows[1][1] == pytest.approx(60 * 595 / 1000.0)  # 肌酐 left（第 2 个 name）
+        assert rows[0][3] == pytest.approx(10 * 842 / 1000.0)  # top
 
     def test_count_mismatch_warns_and_looks_up_by_name(self, monkeypatch, caplog):
         """数量不一致（模型漏检）→ warning + 按名字匹配兜底。"""
@@ -340,8 +327,7 @@ class TestProcessTableIndexMapping:
             ck = self._run(monkeypatch, fake_coord, ext=_FakeExt2())
 
         # 长度不一致时必须记录 warning
-        assert any("coord count mismatch" in r.message for r in caplog.records), \
-            [r.message for r in caplog.records]
+        assert any("coord count mismatch" in r.message for r in caplog.records), [r.message for r in caplog.records]
         # 名字兜底：白蛋白精确命中（非 0），肌酐查不到 → 占位 0
         rows = ck["row_positions"]
         assert len(rows) == 4
@@ -358,8 +344,7 @@ class TestProcessTextCountMismatchWarning:
             # 模拟模型漏检：3 行只返回 1 个 bbox（名字互不相同，避免 fuzzy 命中）
             return [{"text": "alpha", "bbox": [10, 10, 100, 20]}], 0.1, "ok"
 
-        monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint",
-                            lambda tenant, llm: ("http://fake/v1", "fake-model", "key"))
+        monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint", lambda tenant, llm: ("http://fake/v1", "fake-model", "key"))
         monkeypatch.setattr(qvl, "_call_qwen30b_coord", fake_coord)
 
         ck = {
@@ -372,8 +357,7 @@ class TestProcessTextCountMismatchWarning:
             asyncio.run(qvl.process_text(_FakeExt(), ck, "fake-llm"))
 
         # 数量不一致必须记录 warning
-        assert any("coord count mismatch" in r.message for r in caplog.records), \
-            [r.message for r in caplog.records]
+        assert any("coord count mismatch" in r.message for r in caplog.records), [r.message for r in caplog.records]
         # 前 1 行按索引成功（非 0），多余行名字兜底失败 → 占位 0
         rows = ck["positions"]
         assert len(rows) == 3
@@ -395,8 +379,7 @@ class TestProcessTextExtractionFallback:
             ("[]", {}),
             ("{}", {}),
             ('{"note_type": "other"', {"note_type": "other"}),
-            ('{"encounter_date": "2026-10-08", "note_type": "other"}',
-             {"encounter_date": "2026-10-08", "note_type": "other"}),
+            ('{"encounter_date": "2026-10-08", "note_type": "other"}', {"encounter_date": "2026-10-08", "note_type": "other"}),
         ],
     )
     def test_invalid_result_becomes_empty_and_continues(self, monkeypatch, caplog, response, expected):
@@ -441,13 +424,12 @@ class TestBuildLogTag:
     CASE_NAME = "LBZH，男，63岁，胃癌一线(1).pdf"
 
     def _ext_with_canvas(self):
-        return types.SimpleNamespace(_canvas=types.SimpleNamespace(
-            _doc_id=self.DOC_ID, task_id=self.TASK_ID, _doc_name=self.CASE_NAME))
+        return types.SimpleNamespace(_canvas=types.SimpleNamespace(_doc_id=self.DOC_ID, task_id=self.TASK_ID, _doc_name=self.CASE_NAME))
 
     def test_tag_contains_doc_task_case(self):
         tag = qvl._build_log_tag(self._ext_with_canvas(), "[qwen-vl-text]")
         assert tag.startswith("[qwen-vl-text]")
-        assert "doc=dbef2758" in tag      # 截前 8 位
+        assert "doc=dbef2758" in tag  # 截前 8 位
         assert "task=c3fe5538" in tag
         assert f"case={self.CASE_NAME}" in tag
 
@@ -467,8 +449,7 @@ class TestBuildLogTag:
             captured["tag"] = tag
             return [{"text": "alpha", "bbox": [10, 10, 100, 20]}], 0.1, "ok"
 
-        monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint",
-                            lambda tenant, llm: ("http://fake/v1", "fake-model", "key"))
+        monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint", lambda tenant, llm: ("http://fake/v1", "fake-model", "key"))
         monkeypatch.setattr(qvl, "_call_qwen30b_coord", fake_coord)
 
         ext = _FakeExt()
@@ -479,10 +460,11 @@ class TestBuildLogTag:
             _doc_name=self.CASE_NAME,
             globals={},
         )
-        ext._sys_prompt_and_msg = lambda history, args: (
-            [{"role": "user", "content": args.get("text", "")}], "SYS")
+        ext._sys_prompt_and_msg = lambda history, args: ([{"role": "user", "content": args.get("text", "")}], "SYS")
+
         async def _gen(msg):
             return json.dumps({"report_date": None, "items": []}, ensure_ascii=False)
+
         ext._generate_async = _gen
 
         ck = {
@@ -506,22 +488,75 @@ class TestCoordLogDedup:
 
     def test_coord_items_not_logged_per_item(self, monkeypatch, caplog):
         fake_resp = types.SimpleNamespace(status_code=200)
-        fake_resp.json = lambda: {"choices": [{"message": {"content": json.dumps([
-            {"text": "白蛋白", "bbox": [10, 10, 100, 20]},
-            {"text": "肌酥", "bbox": [10, 30, 100, 40]},
-        ])}}]}
+        fake_resp.json = lambda: {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            [
+                                {"text": "白蛋白", "bbox": [10, 10, 100, 20]},
+                                {"text": "肌酥", "bbox": [10, 30, 100, 40]},
+                            ]
+                        )
+                    }
+                }
+            ]
+        }
         monkeypatch.setattr(qvl.requests, "post", lambda *a, **k: fake_resp)
 
         with caplog.at_level(logging.INFO):
-            items, _elapsed, status = qvl._call_qwen30b_coord(
-                b"img", "prompt", "[qwen-vl-table]", ("http://fake/v1", "m", "key"))
+            items, _elapsed, status = qvl._call_qwen30b_coord(b"img", "prompt", "[qwen-vl-table]", ("http://fake/v1", "m", "key"))
 
         assert status == "ok" and len(items) == 2
         msgs = [r.getMessage() for r in caplog.records]
-        assert any("raw_items=2" in m and "valid_items=2" in m for m in msgs), \
-            f"coord 汇总行应保留: {msgs}"
-        assert not any("coord item[" in m for m in msgs), \
-            "逐条 item 日志与 raw response 全文重复"
+        assert any("raw_items=2" in m and "valid_items=2" in m for m in msgs), f"coord 汇总行应保留: {msgs}"
+        assert not any("coord item[" in m for m in msgs), "逐条 item 日志与 raw response 全文重复"
+
+
+@pytest.mark.parametrize("page_index", [0, 9])
+def test_table_header_positions_use_zero_based_pages(monkeypatch, page_index):
+    monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint", lambda *_: ("http://fake/v1", "fake", "key"))
+    monkeypatch.setattr(
+        qvl,
+        "_call_qwen30b_coord",
+        lambda *_: ([{"text": "*白细胞计数", "bbox": [10, 10, 100, 20]}], 0.1, "ok"),
+    )
+    lines = ["检验报告", r"\begin{tabular}{ccc}", "*白细胞计数 & WBC & 6.18", r"\end{tabular}"]
+    chunk = {
+        "text": "\n".join(lines),
+        "positions": [[page_index, 0, 0, 0, 0] for _ in lines],
+    }
+
+    asyncio.run(qvl.process_table(_FakeExt(), chunk, "fake-llm"))
+
+    page_number = page_index + 1
+    assert chunk["text"].startswith(f"[第{page_number}页] 检验报告")
+    assert chunk["positions"] == [[page_index, 0, 0, 0, 0]]
+    assert [row[0] for row in chunk["row_positions"]] == [page_number]
+
+
+def test_table_positions_include_only_pages_with_retained_headers_or_items(monkeypatch):
+    monkeypatch.setattr(qvl, "resolve_vl_ocr_endpoint", lambda *_: ("http://fake/v1", "fake", "key"))
+    monkeypatch.setattr(
+        qvl,
+        "_call_qwen30b_coord",
+        lambda *_: ([], 0.1, "failed"),
+    )
+    pages = {
+        7: ["门诊随访"],
+        8: ["检验报告"],
+        9: [r"\begin{tabular}{ccc}", "*白细胞计数 & WBC & 6.18", r"\end{tabular}"],
+    }
+    chunk = {
+        "text": "\n".join(line for lines in pages.values() for line in lines),
+        "positions": [[pn, 0, 0, 0, 0] for pn, lines in pages.items() for _ in lines],
+    }
+
+    asyncio.run(qvl.process_table(_FakeExt(), chunk, "fake-llm"))
+
+    assert chunk["text"].startswith("[第9页] 检验报告")
+    assert chunk["positions"] == [[8, 0, 0, 0, 0], [9, 0, 0, 0, 0]]
+    assert chunk["row_positions"] == [[0, 0, 0, 0, 0]]
 
 
 class TestProcessTablePageAttribution:

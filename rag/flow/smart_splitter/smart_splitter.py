@@ -42,40 +42,42 @@ def strip_markdown_json_fence(text: str) -> str:
 
 def _add_row_markers(html_text: str, bbox_idx: int) -> str:
     """在表格 HTML 的每个 <tr> 前插入行号标记 [BBOX-{idx}-R{n}]，供 LLM 引用。
-    
+
     仅用于构建发给 LLM 的 user_message，不影响最终 chunk content。
     """
     counter = [0]
+
     def replacer(match):
         rn = counter[0]
         counter[0] += 1
         return f"[BBOX-{bbox_idx}-R{rn}]{match.group(0)}"
+
     return re.sub(r"<tr>", replacer, html_text, flags=re.IGNORECASE)
 
 
 def _trim_table_rows(html_text: str, row_start: int, row_end: int) -> str:
     """从表格 HTML 中提取 [row_start, row_end] 范围的 <tr> 行，保留 <table> 包裹。
-    
+
     同时去掉行号标记 [BBOX-N-Rn]（它们只是给 LLM 看的，不应出现在最终 content 中）。
     """
     # 去掉行号标记
     clean = re.sub(r"\[BBOX-\d+-R\d+\]", "", html_text)
-    
+
     rows = re.findall(r"<tr>[\s\S]*?</tr>", clean, re.IGNORECASE)
     if not rows:
         return html_text  # 无 <tr>，原样返回
-    
+
     # 裁剪行范围
-    selected = rows[row_start:row_end + 1]
+    selected = rows[row_start : row_end + 1]
     if not selected:
         return html_text  # 范围无效，原样返回
-    
+
     # 保留 <caption>（如果有）
     caption = ""
     cap_match = re.search(r"<caption>[\s\S]*?</caption>", clean, re.IGNORECASE)
     if cap_match:
         caption = cap_match.group(0) + "\n"
-    
+
     return f"<table>\n{caption}" + "\n".join(selected) + "\n</table>"
 
 
@@ -87,6 +89,7 @@ SMART_SPLITTER_INVALID_JSON = "SMART_SPLITTER_INVALID_JSON"
 SMART_SPLITTER_INVALID_TOP_LEVEL = "SMART_SPLITTER_INVALID_TOP_LEVEL"
 SMART_SPLITTER_INVALID_SEGMENT_SCHEMA = "SMART_SPLITTER_INVALID_SEGMENT_SCHEMA"
 SMART_SPLITTER_ZERO_CHUNKS_AFTER_VALIDATION = "SMART_SPLITTER_ZERO_CHUNKS_AFTER_VALIDATION"
+SMART_SPLITTER_INCOMPLETE_COVERAGE = "SMART_SPLITTER_INCOMPLETE_COVERAGE"
 # Compatibility alias for code that imported the first hotfix draft constant.
 SMART_SPLITTER_INVALID_SEGMENTS = SMART_SPLITTER_INVALID_SEGMENT_SCHEMA
 _RECOVERY_INSTRUCTION = """
@@ -94,15 +97,18 @@ _RECOVERY_INSTRUCTION = """
 Your previous response was unusable. Return only a non-empty JSON array. Every
 array item must be an object with a non-empty `type` and either integer
 `bbox_start`/`bbox_end` fields or a non-empty `first_line`. Do not return an
-empty array, prose, markdown, or an object wrapper.
+empty array, prose, markdown, or an object wrapper. When using bbox ranges, every
+non-empty input bbox `[BBOX-n]` must be assigned to a segment; do not skip pages,
+tables, reports, or small-print results.
 """.strip()
 
 
 class _SegmentResponseError(ValueError):
-    def __init__(self, code: str, detail: str):
+    def __init__(self, code: str, detail: str, missing_bboxes: list[int] | None = None):
         super().__init__(detail)
         self.code = code
         self.detail = detail
+        self.missing_bboxes = missing_bboxes or []
 
 
 def _coerce_bbox_index(value: Any) -> int | str | None:
@@ -203,6 +209,80 @@ def _parse_and_validate_segments(llm_response: str, *, section_count: int | None
 
     return normalized_segments
 
+
+def _uncovered_bboxes(
+    sections: list[tuple[str, str]],
+    segments: list[dict[str, Any]],
+    section_row_positions: list[Any] | None = None,
+) -> list[int]:
+    """Return non-empty bbox indexes that the segment ranges do not cover.
+
+    A bbox is one coverage unit. Table bboxes carrying ``row_positions`` are
+    finer-grained: a segment with a valid row range covers only those rows, so
+    splitting a table across segments is supported while dropping some of its
+    rows is not. Empty OCR bboxes are not required to appear in any segment.
+    """
+    row_positions = section_row_positions or []
+    remaining: dict[int, set[int] | None] = {}
+    for idx, (text, _pos_tag) in enumerate(sections):
+        clean = (text or "").strip()
+        if not clean:
+            continue
+        rows = row_positions[idx] if idx < len(row_positions) else None
+        if rows and "<tr>" in clean.lower():
+            remaining[idx] = set(range(len(rows)))
+        else:
+            remaining[idx] = None
+
+    for segment in segments:
+        bbox_start = _coerce_bbox_index(segment.get("bbox_start"))
+        bbox_end = _coerce_bbox_index(segment.get("bbox_end"))
+        if bbox_start is None or bbox_end is None:
+            # first_line segments do not describe a deterministic bbox range.
+            continue
+        start = _bbox_index_as_int(bbox_start)
+        end = _bbox_index_as_int(bbox_end)
+        if not (0 <= start <= end < len(sections)):
+            continue
+        row_start = segment.get("row_start")
+        row_end = segment.get("row_end")
+        has_valid_row_range = row_start is not None and row_end is not None and isinstance(row_start, int) and isinstance(row_end, int)
+        for idx in range(start, end + 1):
+            if idx not in remaining:
+                continue
+            text = sections[idx][0] or ""
+            rows = row_positions[idx] if idx < len(row_positions) else None
+            if has_valid_row_range and rows and "<tr>" in text.lower():
+                selected = set(range(len(rows))[row_start : row_end + 1])
+                if selected:
+                    current = remaining[idx]
+                    if current is None:
+                        continue
+                    current.difference_update(selected)
+                    if not current:
+                        remaining.pop(idx)
+                    continue
+                # _trim_table_rows falls back to the complete table when the
+                # requested slice selects no rows.
+            remaining.pop(idx, None)
+
+    return sorted(idx for idx, rows in remaining.items() if rows is None or bool(rows))
+
+
+def _format_bbox_ranges(indexes: list[int]) -> str:
+    """Compact sorted bbox indexes into ranges for the recovery instruction."""
+    ranges: list[str] = []
+    start = previous = indexes[0]
+    for idx in indexes[1:]:
+        if idx == previous + 1:
+            previous = idx
+            continue
+        ranges.append(f"BBOX-{start}" if start == previous else f"BBOX-{start}..BBOX-{previous}")
+        start = previous = idx
+    ranges.append(f"BBOX-{start}" if start == previous else f"BBOX-{start}..BBOX-{previous}")
+    return ", ".join(ranges)
+
+
 # ─── bbox inference helpers ──────────────────────────────────────
 def _infer_bbox_end(b_start: int, seg_idx: int, segments: list, total: int) -> int:
     """Dynamically infer bbox_end from the next segment's bbox_start."""
@@ -267,6 +347,7 @@ class SmartSplitter(ProcessBase, LLM):
     Output: Semantically-split chunks, each with classify_result_tks attached.
             Format is identical to Splitter + Classify combined output.
     """
+
     component_name = "SmartSplitter"
 
     async def _invoke(self, **kwargs):
@@ -281,8 +362,7 @@ class SmartSplitter(ProcessBase, LLM):
 
         # ── Step 0: Only handle JSON (OCR bbox) input ──
         if from_upstream.output_format != "json":
-            self.set_output("_ERROR",
-                            f"SmartSplitter only supports JSON (OCR bbox) input, got: {from_upstream.output_format}")
+            self.set_output("_ERROR", f"SmartSplitter only supports JSON (OCR bbox) input, got: {from_upstream.output_format}")
             return
 
         json_result = from_upstream.json_result or []
@@ -304,10 +384,7 @@ class SmartSplitter(ProcessBase, LLM):
                 p = o["positions"][0]  # [page, x0, x1, top, bottom]
                 pos_tag = "@@{}\t{:.1f}\t{:.1f}\t{:.1f}\t{:.1f}##".format(*p)
             sections.append((o.get("text", ""), pos_tag))
-            section_images.append(
-                id2image(o.get("img_id"),
-                         partial(settings.STORAGE_IMPL.get, tenant_id=self._canvas._tenant_id))
-            )
+            section_images.append(id2image(o.get("img_id"), partial(settings.STORAGE_IMPL.get, tenant_id=self._canvas._tenant_id)))
             section_row_positions.append(o.get("row_positions"))  # ← 增强：透传 row_positions
 
         self.callback(0.1, f"Loaded {len(sections)} OCR bboxes.")
@@ -348,10 +425,7 @@ class SmartSplitter(ProcessBase, LLM):
             self.set_output("_ERROR", "SmartSplitter sys_prompt is empty. Configure it in DSL.")
             return
 
-        msg = [
-            {"role": "system", "content": sys_prompt},
-            {"role": "user", "content": full_text}
-        ]
+        msg = [{"role": "system", "content": sys_prompt}, {"role": "user", "content": full_text}]
 
         self.callback(0.2, "Calling LLM for semantic splitting...")
         # NOTE: Do NOT use response_format={"type": "json_object"} here.
@@ -374,7 +448,33 @@ class SmartSplitter(ProcessBase, LLM):
                 return
 
             try:
-                segments = _parse_and_validate_segments(llm_response, section_count=len(sections))
+                candidate_segments = _parse_and_validate_segments(llm_response, section_count=len(sections))
+                nonempty_bboxes = [idx for idx, (text, _pos_tag) in enumerate(sections) if (text or "").strip()]
+                # first_line has no declared range, so it cannot prove bbox
+                # coverage. Leave that compatibility path unchanged and enforce
+                # coverage for deterministic bbox responses only.
+                if all("bbox_start" in segment and "bbox_end" in segment for segment in candidate_segments):
+                    missing_bboxes = _uncovered_bboxes(sections, candidate_segments, section_row_positions)
+                    # Preserve the established ZERO_CHUNKS contract when the
+                    # response covers no non-empty OCR text at all (for example
+                    # validated metadata that slices only an empty bbox).
+                    if missing_bboxes and len(missing_bboxes) < len(nonempty_bboxes):
+                        missing_ranges = _format_bbox_ranges(missing_bboxes)
+                        detail = f"response covers {len(nonempty_bboxes) - len(missing_bboxes)}/{len(nonempty_bboxes)} non-empty OCR bboxes; missing {len(missing_bboxes)} bboxes: {missing_ranges}"
+                        if attempt == 0:
+                            raise _SegmentResponseError(
+                                SMART_SPLITTER_INCOMPLETE_COVERAGE,
+                                detail,
+                                missing_bboxes=missing_bboxes,
+                            )
+                        # Coverage is advisory after the recovery retry: keep the
+                        # validated partial result instead of failing the task.
+                        logging.warning(
+                            "[SmartSplitter] accepting partial LLM response after coverage recovery attempt=2 code=%s detail=%s",
+                            SMART_SPLITTER_INCOMPLETE_COVERAGE,
+                            detail,
+                        )
+                segments = candidate_segments
                 break
             except _SegmentResponseError as e:
                 last_segment_error = e
@@ -391,7 +491,19 @@ class SmartSplitter(ProcessBase, LLM):
                 if attempt == 0:
                     self.callback(0.48, f"{e.code}; retrying once with a stricter output instruction.")
                     current_msg = deepcopy(msg)
-                    current_msg[0]["content"] = f"{current_msg[0]['content']}\n\n{_RECOVERY_INSTRUCTION}"
+                    recovery_instruction = _RECOVERY_INSTRUCTION
+                    if e.code == SMART_SPLITTER_INCOMPLETE_COVERAGE and e.missing_bboxes:
+                        recovery_instruction += (
+                            "\n\nCOVERAGE CHECK FAILED. Your previous JSON array left these "
+                            f"non-empty OCR bboxes uncovered: {_format_bbox_ranges(e.missing_bboxes)} "
+                            f"({len(e.missing_bboxes)} bboxes). Return a complete corrected JSON "
+                            "array using integer bbox_start/bbox_end for every segment. Assign "
+                            "every original [BBOX-n] from BBOX-0 through "
+                            f"BBOX-{len(sections) - 1} to exactly one segment. Do not omit or "
+                            "summarize unseen pages, tables, or small-print laboratory results; "
+                            "splitting them into more segments is allowed."
+                        )
+                    current_msg[0]["content"] = f"{current_msg[0]['content']}\n\n{recovery_instruction}"
 
         if segments is None:
             self.set_output(
@@ -405,11 +517,11 @@ class SmartSplitter(ProcessBase, LLM):
         # ── Step 4: Cut by bbox_id (priority) or first_line (fallback) ──
         #    ✨ Enhancement: If LLM returns bbox_start/bbox_end, use direct bbox slicing.
         #    Otherwise, fallback to first_line matching (existing logic).
-        
+
         chunks = []
         segments_using_bbox = 0
         segments_using_firstline = 0
-        
+
         for seg_idx, seg in enumerate(segments):
             # ✨ Priority path: bbox_id-based slicing
             if "bbox_start" in seg and "bbox_end" in seg:
@@ -448,43 +560,27 @@ class SmartSplitter(ProcessBase, LLM):
                                     b_start = i
                                 if b_end < 0:
                                     b_end = _infer_bbox_end(i, seg_idx, segments, len(sections))
-                                logging.warning(
-                                    f"[SmartSplitter] Segment {seg_idx} type={doc_type} bbox_id invalid, "
-                                    f"matched first_line at bbox {i}, inferred range: [{b_start}, {b_end}]"
-                                )
+                                logging.warning(f"[SmartSplitter] Segment {seg_idx} type={doc_type} bbox_id invalid, matched first_line at bbox {i}, inferred range: [{b_start}, {b_end}]")
                                 break
 
                     # 策略2：如果b_start有效但b_end无效，或反之，尝试推断
                     if b_start >= 0 and b_end < 0:
                         # b_start有效，从下一个segment推断b_end
                         b_end = _infer_bbox_end(b_start, seg_idx, segments, len(sections))
-                        logging.warning(
-                            f"[SmartSplitter] Segment {seg_idx} type={doc_type}, "
-                            f"bbox_start={b_start} valid but bbox_end=-1, inferred bbox_end={b_end}"
-                        )
+                        logging.warning(f"[SmartSplitter] Segment {seg_idx} type={doc_type}, bbox_start={b_start} valid but bbox_end=-1, inferred bbox_end={b_end}")
                     elif b_end >= 0 and b_start < 0:
                         # b_end有效，从上一个segment反向推断b_start
                         b_start = _infer_bbox_start(b_end, seg_idx, segments)
-                        logging.warning(
-                            f"[SmartSplitter] Segment {seg_idx} type={doc_type}, "
-                            f"bbox_end={b_end} valid but bbox_start=-1, inferred bbox_start={b_start}"
-                        )
+                        logging.warning(f"[SmartSplitter] Segment {seg_idx} type={doc_type}, bbox_end={b_end} valid but bbox_start=-1, inferred bbox_start={b_start}")
 
                     # 如果仍然无法修正，记录警告
                     if b_start < 0 or b_end < 0:
-                        logging.warning(
-                            f"[SmartSplitter] Segment {seg_idx} type={doc_type} bbox_id invalid [{b_start}, {b_end}], "
-                            f"no match found, fallback to first_line path"
-                        )
+                        logging.warning(f"[SmartSplitter] Segment {seg_idx} type={doc_type} bbox_id invalid [{b_start}, {b_end}], no match found, fallback to first_line path")
 
                 # 再次验证修正后的范围（增强：bbox_end 越界时截断容错，不丢弃整个 segment）
                 if b_end >= len(sections) and 0 <= b_start < len(sections):
                     # LLM 返回的 bbox_end 可能超出最后一个 section 索引（如长文本末页），截断而非丢弃
-                    logging.warning(
-                        f"[SmartSplitter] Segment {seg_idx} type={seg.get('type', '?')} "
-                        f"bbox_end={b_end} out of range (len(sections)={len(sections)}), "
-                        f"truncated to {len(sections) - 1}"
-                    )
+                    logging.warning(f"[SmartSplitter] Segment {seg_idx} type={seg.get('type', '?')} bbox_end={b_end} out of range (len(sections)={len(sections)}), truncated to {len(sections) - 1}")
                     b_end = len(sections) - 1
 
                 if not (0 <= b_start <= b_end < len(sections)):
@@ -499,10 +595,7 @@ class SmartSplitter(ProcessBase, LLM):
                 # ── 增强：读取 LLM 返回的行范围（二级索引，可选） ──
                 row_start = seg.get("row_start")
                 row_end = seg.get("row_end")
-                has_valid_row_range = (
-                    row_start is not None and row_end is not None
-                    and isinstance(row_start, int) and isinstance(row_end, int)
-                )
+                has_valid_row_range = row_start is not None and row_end is not None and isinstance(row_start, int) and isinstance(row_end, int)
 
                 for i in range(b_start, b_end + 1):
                     text, pos_tag = sections[i]
@@ -543,10 +636,7 @@ class SmartSplitter(ProcessBase, LLM):
                 tagged_text = "\n".join(tagged_parts)
 
                 # Extract positions
-                positions = [
-                    [pos[0][-1], *pos[1:]]
-                    for pos in RAGFlowPdfParser.extract_positions(tagged_text)
-                ]
+                positions = [[pos[0][-1], *pos[1:]] for pos in RAGFlowPdfParser.extract_positions(tagged_text)]
 
                 # ── 增强：将多行 OCR block 拆分为子位置 ──
                 # V4 PaddleOCR 可能将多个物理行合并为一个 block，
@@ -586,12 +676,9 @@ class SmartSplitter(ProcessBase, LLM):
                                 current_top += sub_h
                         expansion_applied = True
                 if expansion_applied:
-                    logging.info(
-                        f"[SmartSplitter] position expansion: {len(positions)} blocks → "
-                        f"{len(expanded_positions)} sub-positions"
-                    )
+                    logging.info(f"[SmartSplitter] position expansion: {len(positions)} blocks → {len(expanded_positions)} sub-positions")
                 positions = expanded_positions
-                    
+
                 # ── 构建 position_line_map（兼容保留） ──
                 # 展开后 positions 与 text_lines 通常已 1:1 对齐，
                 # position_line_map 不会被存储（条件 len(text_lines)!=len(positions) 为 false）。
@@ -603,37 +690,32 @@ class SmartSplitter(ProcessBase, LLM):
                         position_line_map.append(part_idx)
                 # 裁剪到 positions 长度范围内（防止越界）
                 if positions:
-                    position_line_map = [
-                        min(v, len(positions) - 1) for v in position_line_map
-                    ]
-                
+                    position_line_map = [min(v, len(positions) - 1) for v in position_line_map]
+
                 # Merge images
                 merged_image = None
                 for img in chunk_images:
                     merged_image = concat_img(merged_image, img)
-                
+
                 # ── 增强：按 row_start/row_end 裁剪 row_positions（二级索引） ──
                 chunk_row_positions = []
                 for i in range(b_start, b_end + 1):
                     rp = section_row_positions[i]
                     if not rp:
                         continue
-                    
+
                     if has_valid_row_range:
                         # 二级索引模式：只取 [row_start, row_end] 范围内的行
                         if 0 <= row_start <= row_end < len(rp):
-                            chunk_row_positions.extend(rp[row_start:row_end + 1])
+                            chunk_row_positions.extend(rp[row_start : row_end + 1])
                         else:
                             # row 索引越界 → 降级：给全部
-                            logging.warning(
-                                f"[SmartSplitter] Segment {seg_idx} row range [{row_start},{row_end}] "
-                                f"out of bounds (total {len(rp)} rows), fallback to full row_positions"
-                            )
+                            logging.warning(f"[SmartSplitter] Segment {seg_idx} row range [{row_start},{row_end}] out of bounds (total {len(rp)} rows), fallback to full row_positions")
                             chunk_row_positions.extend(rp)
                     else:
                         # 无二级索引 → 现有行为：全部给
                         chunk_row_positions.extend(rp)
-                    
+
                 # Build chunk (same format as first_line path)
                 chunk = {
                     "text": chunk_text,
@@ -644,33 +726,28 @@ class SmartSplitter(ProcessBase, LLM):
                 if chunk_row_positions:
                     chunk["row_positions"] = chunk_row_positions
                     # ── DIAG-LOG-3: SmartSplitter chunk 输出 ──
-                    logging.info(
-                        f"[DIAG-SPLITTER] chunk row_positions len={len(chunk_row_positions)} "
-                        f"row[0]={chunk_row_positions[0]} row[-1]={chunk_row_positions[-1]}"
-                    )
+                    logging.info(f"[DIAG-SPLITTER] chunk row_positions len={len(chunk_row_positions)} row[0]={chunk_row_positions[0]} row[-1]={chunk_row_positions[-1]}")
                 # 当 lines 和 positions 不对齐时，加入映射字段
                 text_lines = chunk_text.split("\n")
                 if len(text_lines) != len(positions) and position_line_map:
                     chunk["position_line_map"] = position_line_map
-                
+
                 chunks.append(chunk)
                 segments_using_bbox += 1
                 continue  # Skip fallback
-            
+
             # ── Fallback path: first_line matching (existing logic) ──
             segments_using_firstline += 1
             # (existing first_line matching code will be preserved below)
-        
+
         # If all segments used bbox_id, skip the old first_line matching logic
         if segments_using_bbox == len(segments):
             self.callback(0.8, f"All {len(segments)} segments used bbox_id slicing. Saving images...")
-            
+
             # Save images
             tasks = []
             for d in chunks:
-                tasks.append(asyncio.create_task(
-                    image2id(d, partial(settings.STORAGE_IMPL.put, tenant_id=self._canvas._tenant_id), get_uuid())
-                ))
+                tasks.append(asyncio.create_task(image2id(d, partial(settings.STORAGE_IMPL.put, tenant_id=self._canvas._tenant_id), get_uuid())))
             try:
                 await asyncio.gather(*tasks, return_exceptions=False)
             except Exception as e:
@@ -679,9 +756,9 @@ class SmartSplitter(ProcessBase, LLM):
                     t.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
                 raise
-            
+
             self.set_output("chunks", chunks)
-            
+
             # Log summary
             type_counts = {}
             for ck in chunks:
@@ -690,20 +767,20 @@ class SmartSplitter(ProcessBase, LLM):
                 except Exception:
                     t = "?"
                 type_counts[t] = type_counts.get(t, 0) + 1
-            
+
             summary = f"SmartSplitter done: {len(chunks)} chunks from {len(segments)} LLM segments (all bbox_id). Types: {type_counts}"
             logging.info(f"[SmartSplitter] {summary}")
             self.callback(1, summary)
             return
-        
+
         # Otherwise, process segments that need first_line matching
         self.callback(0.6, f"{segments_using_bbox} segments used bbox_id, {segments_using_firstline} need first_line matching...")
-        
+
         # ── Step 4 (original): Cut full_text by first_line anchors (sequential find) ──
         #    Enhanced matching: exact → strip-space → progressive shorten → backtrack
         def _normalize_for_search(s: str) -> str:
             """Remove spaces/punctuation for fuzzy matching."""
-            return re.sub(r'[\s\u3000\-—.．。·、,，:：;；\(\)（）\[\]【】]', '', s)
+            return re.sub(r"[\s\u3000\-—.．。·、,，:：;；\(\)（）\[\]【】]", "", s)
 
         def _find_normalized(text: str, needle: str, start: int) -> int:
             """Find needle in text, ignoring whitespace/punctuation differences."""
@@ -717,7 +794,7 @@ class SmartSplitter(ProcessBase, LLM):
                 k = 0  # position in norm_needle
                 while j < len(text) and k < len(norm_needle):
                     ch = text[j]
-                    if re.match(r'[\s\u3000\-—.．。·、,，:：;；\(\)（）\[\]【】]', ch):
+                    if re.match(r"[\s\u3000\-—.．。·、,，:：;；\(\)（）\[\]【】]", ch):
                         j += 1
                         continue
                     if ch == norm_needle[k]:
@@ -739,7 +816,7 @@ class SmartSplitter(ProcessBase, LLM):
                 b_end = seg.get("bbox_end")
                 if isinstance(b_start, int) and isinstance(b_end, int) and 0 <= b_start <= b_end < len(sections):
                     continue  # Already processed in priority path
-            
+
             first_line = seg.get("first_line", "").strip()
             if not first_line:
                 logging.warning(f"[SmartSplitter] Segment {seg_idx} missing first_line: {seg}")
@@ -799,10 +876,7 @@ class SmartSplitter(ProcessBase, LLM):
 
         # Debug: log final cut_points for diagnostics
         for i, (p, s) in enumerate(cut_points):
-            logging.info(
-                f"[SmartSplitter] cut_point[{i}]: pos={p}, type={s.get('type','?')}, "
-                f"dates={s.get('encounter_dates', [])}, first_line='{s.get('first_line', '')[:30]}'"
-            )
+            logging.info(f"[SmartSplitter] cut_point[{i}]: pos={p}, type={s.get('type', '?')}, dates={s.get('encounter_dates', [])}, first_line='{s.get('first_line', '')[:30]}'")
 
         # ── Step 5: Extract text slices and assign bboxes/positions ──
         cks = []
@@ -845,10 +919,7 @@ class SmartSplitter(ProcessBase, LLM):
             tagged_text = "\n".join(tagged_parts)
 
             # Extract positions using RAGFlow's standard method
-            positions = [
-                [pos[0][-1], *pos[1:]]
-                for pos in RAGFlowPdfParser.extract_positions(tagged_text)
-            ]
+            positions = [[pos[0][-1], *pos[1:]] for pos in RAGFlowPdfParser.extract_positions(tagged_text)]
 
             # Merge images — use concat_img (same as native Splitter's naive_merge_with_images)
             merged_image = None
@@ -889,16 +960,11 @@ class SmartSplitter(ProcessBase, LLM):
                             tr_in_ov = ov_text.lower().count("<tr")
                             if tr_in_ov > 0:
                                 tr_before = bbox_text[:ov_start].lower().count("<tr")
-                                chunk_row_positions.extend(
-                                    section_row_positions[bi][tr_before:tr_before + tr_in_ov]
-                                )
+                                chunk_row_positions.extend(section_row_positions[bi][tr_before : tr_before + tr_in_ov])
             if chunk_row_positions:
                 ck["row_positions"] = chunk_row_positions
                 # ── DIAG-LOG-3b: SmartSplitter first_line path 输出 ──
-                logging.info(
-                    f"[DIAG-SPLITTER-FL] chunk row_positions len={len(chunk_row_positions)} "
-                    f"row[0]={chunk_row_positions[0]} row[-1]={chunk_row_positions[-1]}"
-                )
+                logging.info(f"[DIAG-SPLITTER-FL] chunk row_positions len={len(chunk_row_positions)} row[0]={chunk_row_positions[0]} row[-1]={chunk_row_positions[-1]}")
 
             cks.append(ck)
 
@@ -917,9 +983,7 @@ class SmartSplitter(ProcessBase, LLM):
         # ── Step 6: Save images to storage (same as Splitter) ──
         tasks = []
         for d in all_chunks:
-            tasks.append(asyncio.create_task(
-                image2id(d, partial(settings.STORAGE_IMPL.put, tenant_id=self._canvas._tenant_id), get_uuid())
-            ))
+            tasks.append(asyncio.create_task(image2id(d, partial(settings.STORAGE_IMPL.put, tenant_id=self._canvas._tenant_id), get_uuid())))
         try:
             await asyncio.gather(*tasks, return_exceptions=False)
         except Exception as e:

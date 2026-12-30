@@ -74,9 +74,7 @@ def test_segment_response_requires_array_and_minimum_segment_schema(response, er
 
 
 def test_segment_response_accepts_integer_like_bbox_strings_for_backward_compatibility():
-    segments = smart_splitter_module._parse_and_validate_segments(
-        '[{"type":"AdmissionRecord","bbox_start":"0","bbox_end":"1"}]'
-    )
+    segments = smart_splitter_module._parse_and_validate_segments('[{"type":"AdmissionRecord","bbox_start":"0","bbox_end":"1"}]')
 
     assert segments[0]["bbox_start"] == "0"
 
@@ -185,9 +183,7 @@ async def test_empty_first_response_can_recover_to_valid_segments(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_valid_segment_metadata_that_cuts_no_text_fails_with_zero_chunk_code(monkeypatch):
-    splitter = _make_splitter(
-        ['[{"type":"AdmissionRecord","bbox_start":0,"bbox_end":0}]']
-    )
+    splitter = _make_splitter(['[{"type":"AdmissionRecord","bbox_start":0,"bbox_end":0}]'])
     monkeypatch.setattr(
         smart_splitter_module.settings,
         "STORAGE_IMPL",
@@ -214,3 +210,117 @@ async def test_valid_segment_metadata_that_cuts_no_text_fails_with_zero_chunk_co
 
     assert splitter.error().startswith("SMART_SPLITTER_ZERO_CHUNKS_AFTER_VALIDATION:")
     assert splitter.output("chunks") in ("", None)
+
+
+def _ocr_bboxes(texts):
+    return [
+        {
+            "text": text,
+            "position_tag": f"@@{idx + 1}\t0.0\t100.0\t0.0\t20.0##",
+            "img_id": None,
+        }
+        for idx, text in enumerate(texts)
+    ]
+
+
+def _patch_splitter_runtime(monkeypatch):
+    monkeypatch.setattr(
+        smart_splitter_module.settings,
+        "STORAGE_IMPL",
+        SimpleNamespace(get=lambda *args, **kwargs: None, put=lambda *args, **kwargs: None),
+    )
+    monkeypatch.setattr(smart_splitter_module, "id2image", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        smart_splitter_module.RAGFlowPdfParser,
+        "extract_positions",
+        lambda _text: [(("ignored", 1), 0.0, 100.0, 0.0, 20.0)],
+    )
+    monkeypatch.setattr(smart_splitter_module, "image2id", AsyncMock(return_value=None))
+
+
+def test_uncovered_bboxes_ignores_empty_ocr_and_reports_only_missing_nonempty_ranges():
+    sections = [("A", ""), ("", ""), ("B", ""), ("C", "")]
+    segments = [
+        {"type": "Other", "bbox_start": 0, "bbox_end": 0},
+        {"type": "Other", "bbox_start": 3, "bbox_end": 3},
+    ]
+
+    assert smart_splitter_module._uncovered_bboxes(sections, segments) == [2]
+    assert smart_splitter_module._format_bbox_ranges([2]) == "BBOX-2"
+    assert smart_splitter_module._format_bbox_ranges([5, 6, 7, 10]) == "BBOX-5..BBOX-7, BBOX-10"
+
+
+def test_uncovered_bboxes_understands_table_row_partitioning_and_reports_dropped_rows():
+    sections = [("<table><tr><td>A</td></tr><tr><td>B</td></tr></table>", "")]
+    row_positions = [[("row-a",), ("row-b",)]]
+
+    whole = [{"type": "LabReport", "bbox_start": 0, "bbox_end": 0}]
+    split = [
+        {"type": "LabReport", "bbox_start": 0, "bbox_end": 0, "row_start": 0, "row_end": 0},
+        {"type": "LabReport", "bbox_start": 0, "bbox_end": 0, "row_start": 1, "row_end": 1},
+    ]
+    only_first = [split[0]]
+    duplicated = [split[0], split[0]]
+
+    assert smart_splitter_module._uncovered_bboxes(sections, whole, row_positions) == []
+    assert smart_splitter_module._uncovered_bboxes(sections, split, row_positions) == []
+    assert smart_splitter_module._uncovered_bboxes(sections, only_first, row_positions) == [0]
+    assert smart_splitter_module._uncovered_bboxes(sections, duplicated, row_positions) == [0]
+
+
+@pytest.mark.asyncio
+async def test_partial_bbox_response_is_retried_with_missing_ranges_and_full_coverage(monkeypatch):
+    partial = '[{"type":"AdmissionRecord","bbox_start":0,"bbox_end":0},{"type":"LabReport","bbox_start":3,"bbox_end":3}]'
+    complete = '[{"type":"AdmissionRecord","bbox_start":0,"bbox_end":1},{"type":"LabReport","bbox_start":2,"bbox_end":3}]'
+    splitter = _make_splitter([partial, complete])
+    _patch_splitter_runtime(monkeypatch)
+
+    await splitter._invoke(
+        name="coverage-recoverable.pdf",
+        output_format="json",
+        json=_ocr_bboxes(["第一页", "第二页", "第三页", "第四页"]),
+    )
+
+    assert splitter.error() in ("", None)
+    assert splitter._generate_async.await_count == 2
+    assert len(splitter.output("chunks")) == 2
+    texts = [chunk["text"] for chunk in splitter.output("chunks")]
+    assert texts == ["第一页\n第二页", "第三页\n第四页"]
+    retry_prompt = splitter._generate_async.await_args_list[1].args[0][0]["content"]
+    assert "BBOX-1..BBOX-2 (2 bboxes)" in retry_prompt
+    assert "COVERAGE CHECK FAILED" in retry_prompt
+    assert splitter.output("chunks")[0]["classify_result_tks"]
+
+
+@pytest.mark.asyncio
+async def test_persistent_bbox_coverage_gap_accepts_partial_chunks_after_one_retry(monkeypatch):
+    partial = '[{"type":"AdmissionRecord","bbox_start":0,"bbox_end":0},{"type":"LabReport","bbox_start":3,"bbox_end":3}]'
+    splitter = _make_splitter([partial, partial])
+    _patch_splitter_runtime(monkeypatch)
+
+    await splitter._invoke(
+        name="coverage-incomplete.pdf",
+        output_format="json",
+        json=_ocr_bboxes(["第一页", "第二页", "第三页", "第四页"]),
+    )
+
+    assert splitter._generate_async.await_count == 2
+    assert splitter.error() in ("", None)
+    assert [chunk["text"] for chunk in splitter.output("chunks")] == ["第一页", "第四页"]
+
+
+@pytest.mark.asyncio
+async def test_bbox_coverage_does_not_require_empty_ocr_bboxes_to_be_assigned(monkeypatch):
+    response = '[{"type":"AdmissionRecord","bbox_start":0,"bbox_end":0},{"type":"LabReport","bbox_start":2,"bbox_end":2}]'
+    splitter = _make_splitter([response])
+    _patch_splitter_runtime(monkeypatch)
+
+    await splitter._invoke(
+        name="empty-bbox-inside.pdf",
+        output_format="json",
+        json=_ocr_bboxes(["第一页", "", "第三页"]),
+    )
+
+    assert splitter.error() in ("", None)
+    assert splitter._generate_async.await_count == 1
+    assert [chunk["text"] for chunk in splitter.output("chunks")] == ["第一页", "第三页"]
